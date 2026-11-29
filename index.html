@@ -1054,40 +1054,50 @@ const GD_FOLDER = '현장APP Backup Data', GD_MAX = 45 * 1048576;
 const gdKeyNew = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 async function gdSave() { await dbPut('meta', { k: 'gdrive', v: gdrive }); updHeader(); }
 function gdScript(key) {
-  return `// 현장 기록장 → 구글 드라이브 자동 백업 (Code.gs에 통째로 붙여넣기)
-const KEY = '${key}';            // 앱의 「연결 키」와 같아야 해요
-const FOLDER_NAME = '${GD_FOLDER}';
-const KEEP = 30;                 // 자동 백업 파일을 최근 몇 개까지 남길지
-
-function folder_() {
-  const it = DriveApp.getFoldersByName(FOLDER_NAME);
-  if (!it.hasNext()) throw new Error('드라이브에 「' + FOLDER_NAME + '」 폴더가 없어요');
-  return it.next();
-}
-function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-
-function doGet(e) {
-  try {
-    if ((e.parameter.key || '') !== KEY) return out_({ ok: false, error: '연결 키가 달라요' });
-    return out_({ ok: true, folder: folder_().getName() });
-  } catch (err) { return out_({ ok: false, error: String(err.message || err) }); }
-}
-
-function doPost(e) {
-  try {
-    const b = JSON.parse(e.postData.contents);
-    if (b.key !== KEY) return out_({ ok: false, error: '연결 키가 달라요' });
-    const f = folder_();
-    const name = String(b.name || '현장기록장_자동백업.json').replace(/[\\\\/]/g, '_');
-    const file = f.createFile(Utilities.newBlob(b.content, 'application/json', name));
-    const list = [], it = f.getFiles();
-    while (it.hasNext()) { const x = it.next(); if (x.getName().indexOf('현장기록장_자동백업_') === 0) list.push(x); }
-    list.sort((a, c) => c.getDateCreated() - a.getDateCreated());
-    list.slice(KEEP).forEach(x => x.setTrashed(true));   // 오래된 자동 백업은 휴지통으로
-    return out_({ ok: true, name: name, size: file.getSize(), kept: Math.min(list.length, KEEP) });
-  } catch (err) { return out_({ ok: false, error: String(err.message || err) }); }
-}
-`;
+  return [
+    "// 현장 기록장 -> 구글 드라이브 자동 백업 (Code.gs 내용을 모두 지우고 붙여넣기)",
+    "var KEY = '" + key + "';",
+    "var FOLDER_NAME = '" + GD_FOLDER + "';",
+    "var PREFIX = '현장기록장_자동백업_';",
+    "var KEEP = 30;",
+    "",
+    "function folder_() {",
+    "var it = DriveApp.getFoldersByName(FOLDER_NAME);",
+    "if (!it.hasNext()) throw new Error('드라이브에 폴더가 없어요: ' + FOLDER_NAME);",
+    "return it.next();",
+    "}",
+    "",
+    "function out_(o) {",
+    "return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);",
+    "}",
+    "",
+    "function doGet(e) {",
+    "try {",
+    "if ((e.parameter.key || '') !== KEY) return out_({ ok: false, error: '연결 키가 달라요' });",
+    "return out_({ ok: true, folder: folder_().getName() });",
+    "} catch (err) { return out_({ ok: false, error: String(err.message || err) }); }",
+    "}",
+    "",
+    "function doPost(e) {",
+    "try {",
+    "var b = JSON.parse(e.postData.contents);",
+    "if (b.key !== KEY) return out_({ ok: false, error: '연결 키가 달라요' });",
+    "var f = folder_();",
+    "var name = String(b.name || (PREFIX + 'backup.json')).split('/').join('_');",
+    "var file = f.createFile(Utilities.newBlob(b.content, 'application/json', name));",
+    "var list = [];",
+    "var it = f.getFiles();",
+    "while (it.hasNext()) { var x = it.next(); if (x.getName().indexOf(PREFIX) === 0) list.push(x); }",
+    "list.sort(function (p, q) { return q.getDateCreated() - p.getDateCreated(); });",
+    "for (var i = KEEP; i < list.length; i++) list[i].setTrashed(true);",
+    "return out_({ ok: true, name: name, size: file.getSize(), kept: Math.min(list.length, KEEP) });",
+    "} catch (err) { return out_({ ok: false, error: String(err.message || err) }); }",
+    "}",
+    "",
+    "// 권한 허용용: 이 함수를 선택하고 ▶ 실행을 한 번 누르면 폴더 확인 + 권한 허용 창이 떠요",
+    "function test() { Logger.log('폴더 확인: ' + folder_().getName()); }",
+    ""
+  ].join('\n');
 }
 async function gdFetch(opt, ms) {
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
