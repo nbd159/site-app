@@ -8,10 +8,12 @@
 <title>현장 기록장</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#1f5fbf">
+<meta name="theme-color" content="#0f2240">
+<script>try{var t=localStorage.getItem('site-theme');if(t=='dark'||t=='light')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--tx:#1b1f24;--sub:#667085;--line:#d9dde3;--pri:#1f5fbf;--pri-tx:#fff;--warn:#b54708;--warn-bg:#fff4e5;--ok:#1a7f4b;--bad:#c0392b}
-@media(prefers-color-scheme:dark){:root{--bg:#14171b;--card:#1e2328;--tx:#eceff3;--sub:#9aa4b2;--line:#323a43;--pri:#5b9bff;--pri-tx:#0b1320;--warn:#ffb867;--warn-bg:#2a2216;--ok:#4cc38a;--bad:#ff7b6b}}
+:root{--bg:#eef1f6;--card:#fff;--tx:#101828;--sub:#5d6b7e;--line:#e1e6ee;--pri:#1d5bd8;--pri-tx:#fff;--pri-soft:#e8f0ff;--acc:#f08c00;--warn:#b54708;--warn-bg:#fff4e5;--ok:#15803d;--bad:#c0392b;--hd:#0f2240;--hd2:#1b3a6b;--sh:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.06)}
+:root[data-theme=dark]{--bg:#0d1117;--card:#161c24;--tx:#e9eef5;--sub:#93a1b3;--line:#27303c;--pri:#5b9bff;--pri-tx:#0b1320;--pri-soft:#17263f;--acc:#ffa94d;--warn:#ffb867;--warn-bg:#2a2216;--ok:#4cc38a;--bad:#ff7b6b;--hd:#0a0f16;--hd2:#14233a;--sh:0 1px 2px rgba(0,0,0,.4)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1117;--card:#161c24;--tx:#e9eef5;--sub:#93a1b3;--line:#27303c;--pri:#5b9bff;--pri-tx:#0b1320;--pri-soft:#17263f;--acc:#ffa94d;--warn:#ffb867;--warn-bg:#2a2216;--ok:#4cc38a;--bad:#ff7b6b;--hd:#0a0f16;--hd2:#14233a;--sh:0 1px 2px rgba(0,0,0,.4)}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 main{max-width:820px;margin:0 auto;padding:14px 14px 110px}
@@ -21,7 +23,7 @@ h3{font-size:16px;margin:18px 0 8px;color:var(--sub)}
 label{display:block;font-size:14px;color:var(--sub);margin:12px 0 4px}
 label:first-child{margin-top:0}
 input,select,textarea,button{font:inherit;color:inherit}
-input[type=text],input[type=number],input[type=date],input[type=search],select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+input[type=text],input[type=number],input[type=date],input[type=search],input[type=url],select,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 textarea{min-height:84px;resize:vertical}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row>*{flex:1;min-width:130px}
@@ -156,10 +158,63 @@ header b{font-size:18px}
 .vtoc-i{display:flex;justify-content:space-between;gap:8px;width:100%;min-height:44px;text-align:left;background:none;border:0;border-bottom:1px solid #333a44;color:#fff;font-size:15px;padding:6px 4px;white-space:pre}
 .vtoc-i small{color:#aab}
 mark{background:#ffe066;color:#000;border-radius:3px}
+/* ---- 1.5 디자인 ---- */
+.card{border:1px solid transparent;box-shadow:var(--sh);border-radius:16px}
+:root[data-theme=dark] .card{border-color:var(--line)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .card{border-color:var(--line)}}
+h2{font-size:21px;letter-spacing:-.2px}
+h3{font-size:14px;text-transform:none;letter-spacing:.2px;font-weight:700}
+.btn{border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.12)}
+.btn.ghost,.btn.danger{box-shadow:none;background:var(--card)}
+.btn.ghost{border-color:color-mix(in srgb,var(--pri) 45%,transparent)}
+input[type=text],input[type=number],input[type=date],input[type=search],input[type=url],input[type=password],select,textarea{background:var(--card)}
+input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--pri) 55%,transparent);outline-offset:1px;border-color:var(--pri)}
+.banner{border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);font-weight:600}
+header{background:linear-gradient(135deg,var(--hd),var(--hd2));color:#fff;border-bottom:0;box-shadow:0 2px 10px rgba(0,0,0,.18);padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top))}
+header button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);color:#fff}
+header b{font-size:19px;flex:1;letter-spacing:-.2px}
+header .hd-r{display:flex;align-items:center;gap:8px}
+header .hd-d{font-size:14px;opacity:.8;white-space:nowrap}
+#hd-cloud{width:auto;padding:0 10px;font-size:13px;font-weight:700;display:none}
+#hd-cloud.on{display:inline-block}
+.hero{background:linear-gradient(135deg,var(--hd),var(--hd2) 60%,#2554a3);color:#fff;border-radius:20px;padding:18px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:12px;box-shadow:var(--sh)}
+.hero .hx{flex:1;min-width:220px}
+.hero .hd1{font-size:14px;opacity:.75}
+.hero .hd2{font-size:24px;font-weight:800;margin:2px 0 10px;letter-spacing:-.3px}
+.hero .btn{background:var(--acc);color:#1b1205;box-shadow:0 2px 8px rgba(240,140,0,.35)}
+.hero .btn.done{background:rgba(255,255,255,.15);color:#fff;box-shadow:none}
+.hero svg circle:first-child{stroke:rgba(255,255,255,.18)}
+.hero svg circle:nth-child(2){stroke:var(--acc)}
+.hero svg text{fill:#fff}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border-radius:14px;padding:12px;box-shadow:var(--sh);border:1px solid transparent;min-width:0;cursor:pointer;text-align:left;color:var(--tx)}
+.stat .l{font-size:12px;color:var(--sub);font-weight:600}
+.stat .v{font-size:19px;font-weight:800;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .s{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat.warn .v{color:var(--warn)}.stat.good .v{color:var(--ok)}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
+.tiles{grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{min-height:104px;border:1px solid transparent;box-shadow:var(--sh);font-size:16px;color:var(--tx);gap:8px}
+.tile span{font-size:26px;width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--ic,var(--pri-soft))}
+.tile:active,.stat:active{transform:scale(.98)}
+.sec-h{display:flex;justify-content:space-between;align-items:center;margin:16px 2px 8px;font-size:14px;font-weight:700;color:var(--sub)}
+.sec-h button{border:0;background:none;color:var(--pri);font-weight:700;font-size:14px}
+.rl{display:flex;gap:12px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.rl:last-child{border-bottom:0}
+.rl .dt{flex:none;width:52px;text-align:center;border-radius:10px;background:var(--pri-soft);color:var(--pri);font-weight:800;padding:6px 0;font-size:13px;line-height:1.2}
+.rl .dt small{display:block;font-weight:600;font-size:11px}
+.rl .bd{flex:1;min-width:0}
+.rl .bd b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl .bd small{color:var(--sub);font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thm{display:flex;gap:8px}
+.thm button{flex:1;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:700;color:var(--tx)}
+.thm button.on{background:var(--pri);border-color:var(--pri);color:var(--pri-tx)}
+.gd-st{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--bg);margin:10px 0;font-size:14px}
+pre.code{white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:220px;overflow:auto}
 </style>
 </head>
 <body>
-<header><button id="hd-home" aria-label="홈">🏠</button><b id="hd-title">홈</b></header>
+<header><button id="hd-home" aria-label="홈">🏠</button><b id="hd-title">홈</b><span class="hd-r"><button id="hd-cloud" aria-label="드라이브 백업 상태"></button><span class="hd-d" id="hd-date"></span><button id="hd-theme" aria-label="화면 밝기">🌗</button></span></header>
 <main id="app"></main>
 <div id="toast"></div>
 
@@ -964,27 +1019,170 @@ const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(
 const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' / ') + '"';
 const csvBlob = rows => new Blob(['﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
 const WORK_KEYS = ['logs', 'trades', 'drawings', 'manuals', 'hbs'], PERSONAL_KEYS = ['journals', 'stars', 'specs'];
-async function exportJSON(kind = 'all') {
-  toast('백업 파일 만드는 중…');
+async function buildBackup(kind = 'all', incFiles = false) {
   const data = { app: 'site-log', version: 3, kind, exportedAt: new Date().toISOString() };
   if (kind !== 'personal') {
     WORK_KEYS.forEach(k => data[k] = cache[k]);
     data.photos = [];
     for (const p of await dbAll('photos')) data.photos.push({ id: p.id, logId: p.logId, caption: p.caption, kind: p.kind, data: await blobToDataURL(p.blob) });
     data.annots = await dbAll('annots');
-    if (($('#d-incf') || {}).checked) { data.files = []; for (const f of await dbAll('files')) data.files.push({ id: f.id, name: f.name, type: f.type, size: f.size, data: await blobToDataURL(f.blob) }); }
+    if (incFiles) { data.files = []; for (const f of await dbAll('files')) data.files.push({ id: f.id, name: f.name, type: f.type, size: f.size, data: await blobToDataURL(f.blob) }); }
   }
   if (kind !== 'work') {
     PERSONAL_KEYS.forEach(k => data[k] = cache[k]);
     data.meta = (await dbAll('meta')).filter(m => m.k === 'starTpl' || m.k.startsWith('review-'));
   }
-  const label = { all: '전체', work: '업무', personal: '개인' }[kind];
-  dl(`현장기록장_${label}백업_${today()}.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  return data;
+}
+async function markBackedUp(kind) {
   const now = Date.now();
   if (kind !== 'personal') { lastBackup = now; await dbPut('meta', { k: 'lastBackup', v: now }); }
   if (kind !== 'work') await dbPut('meta', { k: 'lastPersonalBackup', v: now });
+}
+async function exportJSON(kind = 'all') {
+  toast('백업 파일 만드는 중…');
+  const data = await buildBackup(kind, !!($('#d-incf') || {}).checked);
+  const label = { all: '전체', work: '업무', personal: '개인' }[kind];
+  dl(`현장기록장_${label}백업_${today()}.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  await markBackedUp(kind);
   render();
 }
+
+/* ---------- 구글 드라이브 자동 백업 (내 구글 계정의 Apps Script로 업로드) ---------- */
+let gdrive = null, gdBusy = false;
+const GD_FOLDER = '현장APP Backup Data', GD_MAX = 45 * 1048576;
+const gdKeyNew = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+async function gdSave() { await dbPut('meta', { k: 'gdrive', v: gdrive }); updHeader(); }
+function gdScript(key) {
+  return `// 현장 기록장 → 구글 드라이브 자동 백업 (Code.gs에 통째로 붙여넣기)
+const KEY = '${key}';            // 앱의 「연결 키」와 같아야 해요
+const FOLDER_NAME = '${GD_FOLDER}';
+const KEEP = 30;                 // 자동 백업 파일을 최근 몇 개까지 남길지
+
+function folder_() {
+  const it = DriveApp.getFoldersByName(FOLDER_NAME);
+  if (!it.hasNext()) throw new Error('드라이브에 「' + FOLDER_NAME + '」 폴더가 없어요');
+  return it.next();
+}
+function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+function doGet(e) {
+  try {
+    if ((e.parameter.key || '') !== KEY) return out_({ ok: false, error: '연결 키가 달라요' });
+    return out_({ ok: true, folder: folder_().getName() });
+  } catch (err) { return out_({ ok: false, error: String(err.message || err) }); }
+}
+
+function doPost(e) {
+  try {
+    const b = JSON.parse(e.postData.contents);
+    if (b.key !== KEY) return out_({ ok: false, error: '연결 키가 달라요' });
+    const f = folder_();
+    const name = String(b.name || '현장기록장_자동백업.json').replace(/[\\\\/]/g, '_');
+    const file = f.createFile(Utilities.newBlob(b.content, 'application/json', name));
+    const list = [], it = f.getFiles();
+    while (it.hasNext()) { const x = it.next(); if (x.getName().indexOf('현장기록장_자동백업_') === 0) list.push(x); }
+    list.sort((a, c) => c.getDateCreated() - a.getDateCreated());
+    list.slice(KEEP).forEach(x => x.setTrashed(true));   // 오래된 자동 백업은 휴지통으로
+    return out_({ ok: true, name: name, size: file.getSize(), kept: Math.min(list.length, KEEP) });
+  } catch (err) { return out_({ ok: false, error: String(err.message || err) }); }
+}
+`;
+}
+async function gdFetch(opt, ms) {
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+  try {
+    const r = await fetch(opt.url, { method: opt.body ? 'POST' : 'GET', body: opt.body, signal: ac.signal, redirect: 'follow' });
+    const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (e) { throw new Error(/<html/i.test(txt) ? '스크립트 배포 설정을 확인해 주세요 (액세스: 모든 사용자)' : '응답을 읽을 수 없어요'); }
+    if (!j.ok) throw new Error(j.error || '실패'); return j;
+  } catch (e) { throw new Error(e.name === 'AbortError' ? '시간 초과 (인터넷 확인)' : e.message === 'Load failed' || e.message === 'Failed to fetch' ? '인터넷에 연결할 수 없어요' : e.message); }
+  finally { clearTimeout(tm); }
+}
+async function gdTest() {
+  collectGd(); if (!gdrive.url) return toast('업로드 주소를 먼저 넣어 주세요');
+  toast('연결 확인 중…');
+  try { const j = await gdFetch({ url: gdrive.url + (gdrive.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(gdrive.key) }, 30000); gdrive.ok = true; gdrive.err = ''; await gdSave(); toast(`연결됐어요 ✔ (「${j.folder}」 폴더)`); }
+  catch (e) { gdrive.ok = false; gdrive.err = e.message; await gdSave(); toast('연결 실패: ' + e.message); }
+  if (state.tab === 'data') render();
+}
+function gdSig() { return [cache.logs, cache.journals, cache.trades, cache.drawings, cache.stars, cache.specs, cache.hbs].map(a => a.length + ':' + a.reduce((m, x) => Math.max(m, x.updatedAt || x.createdAt || 0), 0)).join('|'); }
+async function gdUpload(manual) {
+  if (!gdrive || !gdrive.url || gdBusy) return;
+  if (!navigator.onLine) { if (manual) toast('인터넷이 연결되지 않았어요'); return; }
+  gdBusy = true; updHeader(); if (manual) toast('드라이브에 올리는 중…');
+  gdrive.lastTry = Date.now();
+  try {
+    const sig = gdSig(), data = await buildBackup('all', false), content = JSON.stringify(data);
+    if (content.length > GD_MAX) throw new Error(`백업이 너무 커요 (${(content.length / 1048576).toFixed(0)}MB). 「오래된 사진 정리」 후 다시 시도하세요`);
+    const d = new Date(), name = `현장기록장_자동백업_${today()}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+    await gdFetch({ url: gdrive.url, body: JSON.stringify({ key: gdrive.key, name, content }) }, 180000);
+    Object.assign(gdrive, { last: Date.now(), lastName: name, lastSize: content.length, sig, err: '', ok: true });
+    await gdSave(); await markBackedUp('all');
+    toast(manual ? '드라이브에 올렸어요 ✔' : '☁️ 드라이브에 자동 백업했어요');
+  } catch (e) { gdrive.err = e.message; await gdSave(); if (manual) toast('업로드 실패: ' + e.message); }
+  gdBusy = false; updHeader(); if (state.tab === 'data' || state.tab === 'home') render();
+}
+function gdAuto() {
+  const g = gdrive; if (!g || !g.url || !g.auto || gdBusy || !navigator.onLine) return;
+  if (g.lastTry && Date.now() - g.lastTry < 30 * 60e3) return;          // 실패 시 30분마다 재시도
+  if (g.last && Date.now() - g.last < 12 * 3600e3) return;               // 하루 최대 2번
+  if (g.sig && g.sig === gdSig()) return;                                // 바뀐 내용 없으면 건너뜀
+  if (state.tab === 'log' && state.sub === 'input') return;              // 일보 쓰는 중엔 미룸
+  gdUpload(false);
+}
+function collectGd() {
+  const u = $('#gd-url'), k = $('#gd-key'), a = $('#gd-auto');
+  if (u) gdrive.url = u.value.trim(); if (k) gdrive.key = k.value.trim(); if (a) gdrive.auto = a.checked;
+}
+function gdHTML() {
+  const g = gdrive, ago = t => { const m = Math.round((Date.now() - t) / 60e3); return m < 60 ? m + '분 전' : m < 1440 ? Math.round(m / 60) + '시간 전' : Math.round(m / 1440) + '일 전'; };
+  const st = gdBusy ? '⏳ 올리는 중…' : g.err ? `❌ ${esc(g.err)}` : g.last ? `✅ 마지막 업로드 ${ago(g.last)} · ${(g.lastSize / 1048576).toFixed(1)}MB` : g.ok ? '✅ 연결됨 · 아직 올린 적 없음' : g.url ? '⚠️ 「연결 확인」을 눌러 주세요' : '⚪ 아직 연결 안 함';
+  return `<h2>☁️ 구글 드라이브 자동 백업</h2><div class="card">
+    <div class="gd-st">${st}</div>
+    <label>업로드 주소 (Apps Script 웹 앱 URL)</label><input id="gd-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(g.url || '')}">
+    <label>연결 키</label><div class="row" style="flex-wrap:nowrap"><input id="gd-key" type="text" value="${esc(g.key)}" style="flex:1"><button class="btn ghost sm" id="gd-newkey" style="flex:none">새 키</button></div>
+    <label class="chk"><input id="gd-auto" type="checkbox" ${g.auto ? 'checked' : ''}> 인터넷 될 때 자동으로 올리기 (내용이 바뀐 경우, 하루 최대 2번)</label>
+    <div class="btns"><button class="btn ghost" id="gd-test">🔌 연결 확인</button><button class="btn" id="gd-now">☁️ 지금 올리기</button></div>
+    <details style="margin-top:14px"><summary style="font-weight:700;cursor:pointer;min-height:30px">처음 연결하는 방법 (한 번만)</summary>
+      <ol style="padding-left:20px;font-size:15px">
+        <li>아래 <b>「스크립트 복사」</b>를 눌러요 (연결 키가 이미 들어 있어요).</li>
+        <li>사파리에서 <b>script.google.com</b> → 「새 프로젝트」 → 기존 내용을 지우고 붙여넣기 → 💾 저장.</li>
+        <li>오른쪽 위 <b>「배포」 → 「새 배포」</b> → 톱니바퀴에서 <b>「웹 앱」</b> 선택.<br>실행 사용자: <b>나</b> · 액세스 권한: <b>모든 사용자</b> → 「배포」.</li>
+        <li>권한 허용 화면이 나오면 내 계정 선택 → 「고급」 → 「(안전하지 않음)으로 이동」 → 허용. (내가 만든 스크립트라 나오는 경고예요)</li>
+        <li>나온 <b>웹 앱 URL</b>을 복사해서 위 「업로드 주소」에 붙여넣고 「연결 확인」.</li>
+      </ol>
+      <button class="btn ghost block" id="gd-copy">📋 스크립트 복사</button>
+      <small class="hint" style="display:block;margin-top:8px">백업 파일은 드라이브의 「${GD_FOLDER}」 폴더에 <b>현장기록장_자동백업_날짜.json</b>으로 쌓이고, 30개가 넘으면 오래된 것부터 휴지통으로 가요. 도면·편람 원본 PDF는 크기 때문에 자동 백업에 넣지 않아요(필요할 때 아래 수동 백업에서 체크). 주소와 키를 아는 사람은 이 폴더에 파일을 <b>올릴 수만</b> 있고 읽을 수는 없어요.</small>
+      <pre class="code" id="gd-code" style="display:none"></pre>
+    </details></div>`;
+}
+function bindGd(on) {
+  const sv = async () => { collectGd(); await gdSave(); };
+  on('gd-url', sv, 'change'); on('gd-key', sv, 'change'); on('gd-auto', async () => { await sv(); render(); if (gdrive.auto) gdAuto(); }, 'change');
+  on('gd-newkey', async () => { if (gdrive.url && !confirm('키를 바꾸면 스크립트의 KEY도 새 키로 바꿔야 해요. 바꿀까요?')) return; collectGd(); gdrive.key = gdKeyNew(); gdrive.ok = false; await gdSave(); render(); });
+  on('gd-test', gdTest); on('gd-now', async () => { collectGd(); await gdSave(); gdUpload(true); });
+  on('gd-copy', async () => {
+    collectGd(); await gdSave(); const code = gdScript(gdrive.key);
+    try { await navigator.clipboard.writeText(code); toast('스크립트를 복사했어요 ✔'); }
+    catch (e) { const pre = $('#gd-code'); pre.style.display = 'block'; pre.textContent = code; const r = document.createRange(); r.selectNodeContents(pre); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); toast('아래 코드를 길게 눌러 복사하세요'); }
+  });
+}
+
+/* ---------- 화면 밝기 (자동 · 밝게 · 어둡게) ---------- */
+const THEMES = { auto: '🌗 자동', light: '☀️ 밝게', dark: '🌙 어둡게' };
+function getTheme() { try { return localStorage.getItem('site-theme') || 'auto'; } catch (e) { return document.documentElement.dataset.theme || 'auto'; } }
+function setTheme(t) {
+  try { localStorage.setItem('site-theme', t); } catch (e) { }
+  if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  updHeader();
+}
+function themeHTML() { const t = getTheme(); return `<h2>🎨 화면</h2><div class="card"><div class="thm">${Object.entries(THEMES).map(([k, v]) => `<button data-thm="${k}" class="${t === k ? 'on' : ''}">${v}</button>`).join('')}</div><small class="hint" style="display:block;margin-top:8px">자동은 아이패드 설정(라이트/다크)을 따라가요. 터널에서는 「어둡게」가 눈이 편해요. 위쪽 🌗 버튼으로도 바꿀 수 있어요.</small></div>`; }
+function updHeader() {
+  const t = getTheme(), b = $('#hd-theme'); if (b) b.textContent = THEMES[t].split(' ')[0];
+  const dt = $('#hd-date'); if (dt) { const d = new Date(); dt.textContent = `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`; }
+  const c = $('#hd-cloud'); if (c) { const g = gdrive || {}; c.className = g.url && (gdBusy || g.err) ? 'on' : ''; c.textContent = gdBusy ? '☁️ 올리는 중' : g.err ? '☁️ ⚠' : ''; }
+}
+
 async function importJSON(file) {
   try {
     const d = JSON.parse(await file.text());
@@ -1064,14 +1262,14 @@ function dataHTML() {
     try { const e = await navigator.storage.estimate(); el.textContent = `이 앱이 쓰는 용량: 약 ${(e.usage / 1048576).toFixed(1)}MB`; } catch (er) { el.textContent = ''; }
     const pi = $('#pa-info'); if (pi) { const info = await photoArchiveInfo(+($('#pa-m') || {}).value || 6); pi.textContent = `${fmtDate(info.cut)} 이전 사진 ${info.count}장`; }
   }, 0);
-  return `<h2>🩺 앱 점검</h2><div class="card"><button class="btn block" id="sc-run">점검 실행</button><div id="sc-out" style="margin-top:12px"><small class="hint">인터넷이 될 때 한 번, 비행기 모드에서 한 번 눌러 보세요. 모두 ✅면 터널에서도 쓸 수 있어요.</small></div></div>
-  <h2>백업</h2>
+  return themeHTML() + gdHTML() + `<h2>🩺 앱 점검</h2><div class="card"><button class="btn block" id="sc-run">점검 실행</button><div id="sc-out" style="margin-top:12px"><small class="hint">인터넷이 될 때 한 번, 비행기 모드에서 한 번 눌러 보세요. 모두 ✅면 터널에서도 쓸 수 있어요.</small></div></div>
+  <h2>💾 수동 백업 · 복원</h2>
   <div class="card">
     <p style="margin-top:0">현재 <b>일보 ${cache.logs.length}건</b>, <b>공종 ${cache.trades.length}개</b>, <b>Lessons ${cache.journals.length}건</b>, <b>경험정리 ${cache.stars.length}건</b>이 이 기기에 있어요.<br><small class="hint">마지막 업무 백업: ${lastBackup ? new Date(lastBackup).toLocaleDateString('ko-KR') + ` (${days}일 전)` : '아직 없음'}</small><br><small class="hint" id="st-use"></small></p>
     <button class="btn block" id="d-json">💾 전체 백업 (사진 포함)</button>
     <div class="btns"><button class="btn ghost" id="d-json-w">🏗 업무만 백업</button><button class="btn ghost" id="d-json-p">📓 개인 기록만 백업</button></div>
     <label class="chk"><input id="d-incf" type="checkbox"> 도면 원본 파일도 백업에 넣기 (파일이 커져요)</label>
-    <small class="hint">업무 백업에는 일보·사진·공종·도면 정보·마킹이, 개인 백업에는 Lessons·경험정리표·스펙이력이 들어가요. 백업 파일은 구글 드라이브에 올려 보관하세요 (업무 사진이 포함된 파일은 회사 규정을 먼저 확인).</small>
+    <small class="hint">업무 백업에는 일보·사진·공종·도면 정보·마킹이, 개인 백업에는 Lessons·경험정리표·스펙이력이 들어가요. 위의 드라이브 자동 백업을 켜 두면 따로 안 눌러도 돼요. (업무 사진이 포함된 파일은 회사 규정을 먼저 확인)</small>
     <label class="btn ghost block" style="margin-top:12px">📥 백업 파일에서 복원<input id="d-import" type="file" accept=".json,application/json" style="display:none"></label>
   </div>
   <h3>오래된 사진 정리 (용량 확보)</h3>
@@ -1086,7 +1284,7 @@ function dataHTML() {
     <button class="btn ghost block" id="d-csv3" style="margin-top:8px">📈 공정률 CSV (기성관리용)</button>
     <button class="btn ghost block" id="d-csv2" style="margin-top:8px">📓 Lessons Learned CSV</button>
   </div>
-  <small class="hint">모든 데이터는 이 기기 안에만 저장되고, 내보내기 버튼을 누를 때만 파일로 나가요.<br>현장 기록장 버전 ${APP_VER}</small>`;
+  <small class="hint">모든 데이터는 이 기기 안에 저장돼요. 밖으로는 내보내기 버튼을 누를 때와, 드라이브 자동 백업을 연결한 경우 내 구글 드라이브로만 나가요.<br>현장 기록장 버전 ${APP_VER}</small>`;
 }
 
 /* ---------- 홈 · 공정률(도넛) · 임시저장 · 공종 CSV ---------- */
@@ -1100,15 +1298,24 @@ function homeHTML() {
   const todayLogs = cache.logs.filter(l => l.date === t).length;
   const days = lastBackup ? Math.floor((Date.now() - lastBackup) / 864e5) : null;
   const lj = cache.journals[0], lesson = lj ? (lj.lesson || lj.next || lj.growth || lj.did || '') : '';
-  const tile = (go, ic, name) => `<button class="tile" data-go="${go}"><span>${ic}</span>${name}</button>`;
-  return `<div class="tiles">${tile('log', '📝', '작업일보')}${tile('draw', '📐', '도면')}${tile('man', '📘', '편람')}${tile('prog', '📊', '공정률')}${tile('journal', '📓', 'Lessons Learned')}${tile('data', '⚙️', '설정 · 백업')}</div>
-  <div class="sumrow">
-    <div class="card"><div class="kv" style="margin:0">오늘 일보</div><div style="font-size:20px;font-weight:800">${todayLogs ? '✔ ' + todayLogs + '건 작성' : '⚠ 아직 안 썼어요'}</div></div>
-    <div class="card dn">${rows.length ? donut(o.act, 84) : ''}<div><div class="kv" style="margin:0">전체 공정률</div><div style="font-size:20px;font-weight:800">${rows.length ? pct(o.act) : '공종 등록 전'}</div></div></div>
-    <div class="card"><div class="kv" style="margin:0">편람 개정 확인</div>${(() => { const d = hbDays(), nw = cache.hbs.filter(h => h.newer).length; return `<div style="font-size:20px;font-weight:800;${!cache.hbs.length || d === null || d >= 7 || nw ? 'color:var(--warn)' : ''}">${!cache.hbs.length ? '편람 미등록' : d === null ? '아직 안 함' : d + '일 전'}</div>${nw ? `<small class="hint">새 개정 ${nw}건 있음</small>` : ''}`; })()}</div>
-    <div class="card"><div class="kv" style="margin:0">마지막 백업</div><div style="font-size:20px;font-weight:800;${days === null || days > 7 ? 'color:var(--warn)' : ''}">${days === null ? '아직 없음' : days + '일 전'}</div></div>
+  const [y, m, d] = t.split('-').map(Number);
+  const hd = hbDays(), nw = cache.hbs.filter(h => h.newer).length;
+  const g = gdrive || {}, gOn = !!(g.url && g.auto);
+  const stat = (go, l, v, sub, cls) => `<button class="stat ${cls || ''}" data-go="${go}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub || '&nbsp;'}</div></button>`;
+  const tile = (go, ic, name, bg) => `<button class="tile" data-go="${go}" style="--ic:${bg}"><span>${ic}</span>${name}</button>`;
+  const recent = cache.logs.slice(0, 3).map(l => { const [, lm, ld] = l.date.split('-').map(Number); const tr = (l.results || []).map(r => tradeName(r.tradeId)).filter(Boolean); return `<div class="rl" data-openlog="${esc(l.id)}"><div class="dt">${lm}/${ld}<small>${DOW[new Date(l.date + 'T00:00').getDay()]}</small></div><div class="bd"><b>${l.important ? '⭐ ' : ''}${esc(l.section || (tr[0] || l.trade || '작업일보'))}</b><small>${esc(tr.length ? tr.join(' · ') : (l.progress || '').slice(0, 60) || '내용 없음')}</small></div></div>`; }).join('');
+  return `<div class="hero"><div class="hx"><div class="hd1">${y}년 ${m}월 ${d}일 ${DOW[new Date(y, m - 1, d).getDay()]}요일</div><div class="hd2">${todayLogs ? `오늘 일보 ${todayLogs}건 작성 완료` : '오늘 일보를 아직 안 썼어요'}</div>
+    <button class="btn ${todayLogs ? 'done' : ''}" data-go="log">📝 ${todayLogs ? '일보 더 쓰기' : '오늘 일보 쓰기'}</button></div>
+    ${rows.length ? `<div style="text-align:center">${donut(o.act, 120)}<div style="font-size:13px;opacity:.8">전체 공정률 · 계획 ${pct(o.plan)}</div></div>` : ''}</div>
+  <div class="stats">
+    ${stat('prog', '전체 공정률', rows.length ? pct(o.act) : '—', rows.length ? `계획 대비 ${((o.act - o.plan) * 100 >= 0 ? '+' : '')}${((o.act - o.plan) * 100).toFixed(1)}%p` : '공종 등록 전', rows.length && o.act >= o.plan ? 'good' : '')}
+    ${stat('man', '편람 개정 확인', !cache.hbs.length ? '미등록' : hd === null ? '안 함' : hd === 0 ? '오늘' : hd + '일 전', nw ? `새 개정 ${nw}건` : `편람 ${cache.hbs.length}개`, !cache.hbs.length || hd === null || hd >= 7 || nw ? 'warn' : 'good')}
+    ${stat('data', '마지막 백업', days === null ? '없음' : days === 0 ? '오늘' : days + '일 전', gOn ? '☁️ 드라이브 자동' : '수동 백업', days === null || days > 7 ? 'warn' : 'good')}
+    ${stat('journal', 'Lessons', cache.journals.length + '건', `경험정리 ${cache.stars.length}건`)}
   </div>
-  ${lesson ? `<div class="card" style="margin-top:12px"><div class="kv" style="margin:0">최근 Lessons</div><div>💡 ${esc(lesson.slice(0, 90))}</div></div>` : ''}`;
+  <div class="tiles">${tile('log', '📝', '작업일보', 'var(--pri-soft)')}${tile('draw', '📐', '도면', 'color-mix(in srgb,#7c3aed 16%,transparent)')}${tile('man', '📘', '편람', 'color-mix(in srgb,#0891b2 16%,transparent)')}${tile('prog', '📊', '공정률', 'color-mix(in srgb,#16a34a 16%,transparent)')}${tile('journal', '📓', 'Lessons', 'color-mix(in srgb,#f08c00 18%,transparent)')}${tile('data', '⚙️', '설정·백업', 'color-mix(in srgb,#64748b 18%,transparent)')}</div>
+  ${recent ? `<div class="sec-h">최근 작업일보<button data-golist="1">전체 보기 ›</button></div><div class="card" style="padding:4px 14px">${recent}</div>` : ''}
+  ${lesson ? `<div class="sec-h">최근 Lessons</div><div class="card">💡 ${esc(lesson.slice(0, 120))}</div>` : ''}`;
 }
 function soonHTML() {
   const m = state.tab === 'draw' ? ['📐 도면', '3단계', '도면 PDF·이미지 등록, 확대·이동, 펜·형광펜·메모 마킹, 개정 관리'] : ['📘 편람', '4단계', '철도신호편람 PDF 저장·검색, 개정사항 정리, 주 1회 개정 확인 알림'];
@@ -1765,7 +1972,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '1.4 (2026-11-29)';
+const APP_VER = '1.5 (2026-11-29)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -1814,6 +2021,10 @@ function bind() {
   const on = (id, fn, ev = 'click') => { const e = $('#' + id); if (e) e.addEventListener(ev, fn); };
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   on('p-cut', e => { state.cut = e.target.value || ''; render(); }, 'change');
+  if (state.tab === 'home') {
+    document.querySelectorAll('[data-openlog]').forEach(el => el.onclick = () => { state.tab = 'log'; startLog(el.dataset.openlog); });
+    document.querySelectorAll('[data-golist]').forEach(el => el.onclick = () => { state.tab = 'log'; state.sub = 'list'; render(); window.scrollTo(0, 0); });
+  }
   if (state.tab === 'log') {
     document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { collectLog(); state.sub = b.dataset.sub; if (state.sub === 'input' && !form) return startLog(); render(); });
     if (state.sub === 'input' && form) {
@@ -1853,6 +2064,8 @@ function bind() {
   if (state.tab === 'data') {
     on('d-json', () => exportJSON('all')); on('d-json-w', () => exportJSON('work')); on('d-json-p', () => exportJSON('personal')); on('pa-go', archivePhotos); on('sc-run', selfCheck); on('pa-m', () => render(), 'change'); on('d-csv1', exportLogCSV); on('d-csv2', exportJournalCSV); on('d-csv3', exportProgCSV); 
     on('d-import', e => { if (e.target.files[0]) importJSON(e.target.files[0]); e.target.value = ''; }, 'change');
+    bindGd(on);
+    document.querySelectorAll('[data-thm]').forEach(b => b.onclick = () => { setTheme(b.dataset.thm); render(); });
   }
 }
 function bindRes() {
@@ -1884,6 +2097,10 @@ const go = tab => {
   state.tab = tab; render(); window.scrollTo(0, 0);
 };
 $('#hd-home').onclick = () => go('home');
+$('#hd-theme').onclick = () => { const k = Object.keys(THEMES), t = k[(k.indexOf(getTheme()) + 1) % k.length]; setTheme(t); toast('화면: ' + THEMES[t]); if (state.tab === 'data') render(); };
+$('#hd-cloud').onclick = () => go('data');
+window.addEventListener('online', () => setTimeout(gdAuto, 3000));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { updHeader(); setTimeout(gdAuto, 3000); } });
 
 /* ---------- 시작 ---------- */
 (async () => {
@@ -1893,10 +2110,13 @@ $('#hd-home').onclick = () => go('home');
     const m = await dbGet('meta', 'lastBackup'); lastBackup = m ? m.v : 0;
     const hc = await dbGet('meta', 'hbChecked'); hbChecked = hc ? hc.v : 0;
     for (const h of cache.hbs) if (!h.no && h.fname) { const inf = parseHbName(h.fname); if (inf.no && !cache.hbs.some(x => x.no === inf.no)) { Object.assign(h, { no: inf.no, title: inf.title, rev: inf.rev, date: inf.date }); await dbPut('hbs', h); } }
+    const gm = await dbGet('meta', 'gdrive'); gdrive = Object.assign({ url: '', key: '', auto: true }, gm ? gm.v : {}); if (!gdrive.key) { gdrive.key = gdKeyNew(); await gdSave(); }
     const tp = await dbGet('meta', 'starTpl'); if (tp && Array.isArray(tp.v) && tp.v.length) starTpl = tp.v;
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   } catch (e) { dbError = e.message || '알 수 없는 오류'; db = null; }
-  render();
+  if (!gdrive) gdrive = { url: '', key: '', auto: false };
+  updHeader(); render();
+  setTimeout(gdAuto, 5000);
 })();
 </script>
 </body>
