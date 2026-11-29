@@ -119,6 +119,9 @@ details.ckbox summary{font-weight:700;min-height:30px;cursor:pointer}
 .pos{color:var(--ok);font-weight:700}.neg{color:var(--bad);font-weight:700}
 .chk{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:16px;color:var(--tx)}
 .chk input{width:22px;height:22px}
+#updbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));z-index:25;display:flex;align-items:center;gap:10px;background:var(--pri);color:var(--pri-tx);padding:8px 8px 8px 16px;border-radius:99px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-weight:700;font-size:15px}
+#updbar button{border:0;border-radius:99px;min-height:38px;padding:0 14px;font-weight:700;background:var(--pri-tx);color:var(--pri)}
+#updbar #upd-x{background:transparent;color:var(--pri-tx);padding:0 8px}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
 #toast.show{opacity:.95}
 small.hint{color:var(--sub);font-size:13px}
@@ -289,15 +292,16 @@ async function startLog(id) {
   } else {
     log = { id: uid(), date: today(), weather: '', crew: '', section: '', progress: '', results: cache.trades.length ? [{ tradeId: '', inQty: '', setQty: '' }] : [], drawing: '', drawingNote: '', special: '', photoIds: [] };
   }
-  if (!id) {
-    let d = null; try { d = db ? await dbGet('meta', 'draft') : null; } catch (e) { /* 무시 */ }
+  let restored = false, removed = [];
+  { let d = null; try { d = db ? await dbGet('meta', id ? 'draft-' + id : 'draft') : null; } catch (e) { /* 무시 */ }
     if (d && d.log) {
-      log = d.log;
+      log = d.log; removed = d.removed || []; restored = !!id;
+      photos.forEach(p => URL.revokeObjectURL(p.url));
       photos = (d.photos || []).map(p => ({ id: p.id, blob: p.blob, caption: p.caption || '', kind: p.kind || '', url: URL.createObjectURL(p.blob) }));
-      toast('작성 중이던 일보를 복구했어요');
-    }
-  }
-  form = { log, isNew: !id, photos, removed: [] }; state.ckFac = ''; state.ckInst = ''; state.ckOpen = false;
+      toast(id ? '저장하지 않은 수정 내용을 복구했어요' : '작성 중이던 일보를 복구했어요');
+    } }
+  form = { log, isNew: !id, photos, removed, restored };
+  if (id) { const keep = { log: form.log, photos: form.photos }; form.log = JSON.parse(JSON.stringify(log)); ckMigrate(form.log); if (restored) { form.orig = ''; } else form.orig = logSig(); form.log = keep.log; ckMigrate(form.log); } state.ckFac = ''; state.ckInst = ''; state.ckOpen = false;
   state.tab = 'log'; state.sub = 'input';
   render(); window.scrollTo(0, 0);
 }
@@ -640,7 +644,7 @@ function logFormHTML() {
     <small class="hint">사진은 이 기기 안에만 저장돼요. 용량 절약을 위해 자동으로 줄여서 저장해요.</small>
     <div class="btns">
       <button class="btn" id="f-save">저장</button>
-      ${form.isNew ? '' : '<button class="btn ghost" id="f-new">새 일보</button><button class="btn danger" id="f-del">삭제</button>'}
+      ${form.isNew ? '' : `${form.restored ? '<button class="btn ghost" id="f-revert">↺ 저장된 내용으로 되돌리기</button>' : ''}<button class="btn ghost" id="f-new">새 일보</button><button class="btn danger" id="f-del">삭제</button>`}
     </div>
   </div>`;
 }
@@ -657,14 +661,14 @@ async function saveLog() {
     for (const rid of form.removed) await dbDel('photos', rid);
     l.updatedAt = Date.now(); l.createdAt = l.createdAt || l.updatedAt;
     await dbPut('logs', l); await reload();
-    try { await dbDel('meta', 'draft'); } catch (e) { /* 무시 */ }
+    try { await dbDel('meta', 'draft'); await dbDel('meta', 'draft-' + l.id); } catch (e) { /* 무시 */ }
     toast('저장했어요 ✔'); startLog();
   } catch (e) { toast('저장 실패: ' + e.message); }
 }
 async function deleteLog() {
   if (!confirm('이 일보를 삭제할까요? 공정률 누계에서도 빠져요. 되돌릴 수 없어요.')) return;
   for (const p of form.log.photoIds || []) await dbDel('photos', p);
-  await dbDel('logs', form.log.id);
+  await dbDel('logs', form.log.id); try { await dbDel('meta', 'draft-' + form.log.id); } catch (e) { }
   await reload(); toast('삭제했어요'); startLog();
 }
 
@@ -938,9 +942,23 @@ function bindJournal(on) {
 }
 
 /* ---------- 백업 · 내보내기 ---------- */
-function dl(name, blob) {
+function dlDirect(name, blob) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+/* 아이패드 공유 시트로 드라이브·파일 앱에 바로 저장 (지원 안 되면 다운로드) */
+function dl(name, blob) {
+  let file = null; try { file = new File([blob], name, { type: blob.type || 'application/octet-stream' }); } catch (e) { }
+  if (!(file && navigator.canShare && navigator.canShare({ files: [file] }))) return dlDirect(name, blob);
+  const old = $('#savebox'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'savebox'; el.className = 'pick';
+  el.innerHTML = `<div class="pick-box" style="margin-top:20vh;max-width:480px"><b style="font-size:18px">파일이 준비됐어요</b><div class="hint" style="margin:6px 0 14px;word-break:break-all">${esc(name)} · ${(blob.size / 1048576).toFixed(1)}MB</div>
+    <button class="btn block" id="sv-share">📤 드라이브·파일에 저장 (공유)</button><button class="btn ghost block" id="sv-dl" style="margin-top:8px">⬇ 다운로드 폴더에 저장</button><button class="btn ghost block" id="sv-x" style="margin-top:8px">닫기</button>
+    <small class="hint" style="display:block;margin-top:10px">공유를 누르고 「파일에 저장」, 구글 드라이브, OneDrive 중 하나를 고르세요.</small></div>`;
+  document.body.appendChild(el);
+  $('#sv-share').onclick = async () => { try { await navigator.share({ files: [file], title: name }); el.remove(); toast('저장했어요 ✔'); } catch (e) { if (e && e.name === 'AbortError') return; toast('공유가 안 돼서 다운로드로 저장해요'); dlDirect(name, blob); el.remove(); } };
+  $('#sv-dl').onclick = () => { dlDirect(name, blob); el.remove(); };
+  $('#sv-x').onclick = () => el.remove();
 }
 const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
 const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' / ') + '"';
@@ -1192,9 +1210,12 @@ function tradesTemplate() {
   dl('공종마스터_양식.csv', csvBlob([['상세ID', '공종명', '단위', '계약수량', '전체가중치(%)', '반입가중치(%)', '설치가중치(%)', '기존반입누계', '기존설치누계', '계획공종률(%)'], ['예) 전기신호_1', '예) 신호케이블', 'm', 1000, 60, 40, 60, 0, 0, 50]]));
 }
 let draftT = null;
+const logSig = () => { const c = JSON.parse(JSON.stringify(form.log)); ckClean(c); delete c.ckI_; return JSON.stringify([c.date, c.weather, c.crew, c.section, c.progress, c.special, c.important, (c.results || []).filter(r => r.tradeId || r.inQty || r.setQty), c.ckI, form.photos.map(p => p.id + p.caption + p.kind)]); };
+const draftKey = () => form.isNew ? 'draft' : 'draft-' + form.log.id;
 async function saveDraft() {
-  if (!db || !form || !form.isNew) return;
+  if (!db || !form) return;
   const l = form.log;
+  if (!form.isNew) { try { if (logSig() === form.orig && !form.removed.length) { await dbDel('meta', draftKey()); return; } await dbPut('meta', { k: draftKey(), log: l, removed: form.removed, photos: form.photos.map(p => ({ id: p.id, blob: p.blob, caption: p.caption, kind: p.kind })) }); form.dirty = true; } catch (e) { } return; }
   const empty = !l.progress && !l.special && !l.drawingNote && !l.crew && !l.section && !(l.results || []).some(r => r.tradeId || r.inQty || r.setQty) && !form.photos.length && !(l.ckI || []).some(x => Object.keys(x.ck || {}).length) && !l.important;
   try {
     if (empty) await dbDel('meta', 'draft');
@@ -1202,9 +1223,24 @@ async function saveDraft() {
   } catch (e) { /* 임시저장 실패는 무시 */ }
 }
 $('#app').addEventListener('input', () => {
-  if (state.tab === 'log' && state.sub === 'input' && form && form.isNew) { clearTimeout(draftT); draftT = setTimeout(() => { collectLog(); saveDraft(); }, 800); }
+  if (state.tab === 'log' && state.sub === 'input' && form) { clearTimeout(draftT); draftT = setTimeout(() => { collectLog(); saveDraft(); }, 800); }
 });
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+    check(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl) showUpdateBar(); });
+}
+function showUpdateBar() {
+  if ($('#updbar')) return;
+  const el = document.createElement('div'); el.id = 'updbar';
+  el.innerHTML = `<span>✨ 새 버전이 준비됐어요</span><button id="upd-go">지금 적용</button><button id="upd-x" aria-label="닫기">✕</button>`;
+  document.body.appendChild(el);
+  $('#upd-go').onclick = async () => { try { if (form) { collectLog(); await saveDraft(); } if (jform) collectJournal(); } catch (e) { } location.reload(); };
+  $('#upd-x').onclick = () => el.remove();
+}
 
 /* ---------- 도면 (보기 · 마킹 · 개정) ---------- */
 let pdfLib = null;
@@ -1729,7 +1765,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '1.3 (2026-11-23)';
+const APP_VER = '1.4 (2026-11-29)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -1782,6 +1818,7 @@ function bind() {
     document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { collectLog(); state.sub = b.dataset.sub; if (state.sub === 'input' && !form) return startLog(); render(); });
     if (state.sub === 'input' && form) {
       on('f-save', saveLog); on('f-new', () => startLog()); on('f-del', deleteLog);
+      on('f-revert', async () => { if (!confirm('저장하지 않은 수정 내용을 버리고 저장된 일보로 되돌릴까요?')) return; const id = form.log.id; await dbDel('meta', 'draft-' + id); startLog(id); });
       bindChecks();
       on('f-file', async e => {
         collectLog();
