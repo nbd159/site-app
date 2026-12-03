@@ -2104,7 +2104,7 @@ function hbDays() { return hbChecked ? Math.floor((Date.now() - hbChecked) / 864
 
 const HB_GROUPS = { '01': '신호제어설비', '02': '신호기', '03': '선로전환기', '04': '궤도회로', '05': '폐색', '06': '연동', '07': 'KTCS', '08': 'CTC', '09': '전원설비', '10': '전선로', '12': '보호대책', '13': '안전설비', '14': '기타설비' };
 const hbGrp = h => { const m = String(h.no || '').match(/S\s*[-_]?\s*(\d{2})/i); return m ? m[1] : '기타'; };
-const hbGrpName = g => g === '기타' ? '분류 없음' : `KR S-${g} ${HB_GROUPS[g] || ''}`.trim();
+const hbGrpName = g => g === '기타' ? '분류 없음' : (HB_GROUPS[g] || `KR S-${g}`);
 const HB_CATS_OLD = [['신호기', ['신호기', '표지', '진로']], ['궤도회로', ['궤도']], ['연동', ['연동', '쇄정']], ['ATP·ATC', ['ATP', 'ATC', 'ATS', 'KTCS', 'CBTC', '차상', '열차제어']], ['선로전환기', ['선로전환', '전철기']], ['전원', ['전원', '전력', 'UPS']]];
 function hbHTML() {
   if (hbform) return hbDetailHTML();
@@ -2125,12 +2125,12 @@ function hbHTML() {
   const grps = [...new Set(all.map(hbGrp))].sort((a, b) => a === '기타' ? 1 : b === '기타' ? -1 : a.localeCompare(b));
   const cats = [['', all.length], ...grps.map(g => [g, all.filter(h => hbGrp(h) === g).length]), ...(all.some(h => h.fav) ? [['⭐', all.filter(h => h.fav).length]] : [])];
   const list = all.filter(h => (!cat || inCat(h, cat)) && (!q || [h.no, h.title].join('').replace(/\s+/g, '').toLowerCase().includes(q))).sort((a, b) => (!!b.newer - !!a.newer) || hbSort(a, b));
-  const chips = all.length ? `<div class="fchips">${cats.map(([c, n]) => `<button data-hbcat="${c}" class="${cat === c ? 'on' : ''}">${c === '' ? '전체' : c === '⭐' ? '⭐ 즐겨찾기' : c === '기타' ? '분류 없음' : `S-${c} ${HB_GROUPS[c] || ''}`} ${n}</button>`).join('')}</div>` : '';
+  const chips = all.length ? `<div class="fchips">${cats.map(([c, n]) => `<button data-hbcat="${c}" class="${cat === c ? 'on' : ''}">${c === '' ? '전체' : c === '⭐' ? '⭐ 즐겨찾기' : c === '기타' ? '분류 없음' : (HB_GROUPS[c] || `KR S-${c}`)} ${n}</button>`).join('')}</div>` : '';
   const recentRev = h => (h.history || []).length && (h.history[h.history.length - 1].replacedAt || '') >= addDays(today(), -7);
   const card = h => `<div class="hbcard"><div class="no"><span>${h.fav ? '⭐ ' : ''}${esc(h.no || '')}</span>${h.newer ? '<span class="chip red">새 개정</span>' : recentRev(h) ? '<span class="chip amb">개정됨</span>' : ''}</div><b data-hbopen="${h.id}">${esc(h.title || h.fname || '')}</b><div class="mt">Rev.${esc(h.rev || '-')} · ${esc((h.date || '').slice(0, 7))} · ${h.pages || '?'}쪽${h.indexed ? '' : ' · 검색 준비 안 됨'}</div>
     <div style="display:flex;gap:6px;margin-top:4px"><button class="btn sm" data-hbopen="${h.id}" style="flex:1">📖 열기</button><button class="btn ghost sm" data-hbinfo="${h.id}">정보·개정</button></div></div>`;
   const grouped = !cat && !q;
-  const grid = grouped ? grps.map(g => { const hs = list.filter(h => hbGrp(h) === g); return hs.length ? `<h3 style="margin:14px 2px 8px">${esc(hbGrpName(g))} <small class="hint">${hs.length}개</small></h3><div class="g3">${hs.map(card).join('')}</div>` : ''; }).join('') : (list.length ? `<div class="g3">${list.map(card).join('')}</div>` : '');
+  const grid = grouped ? grps.map(g => { const hs = list.filter(h => hbGrp(h) === g); return hs.length ? `<h3 style="margin:14px 2px 8px">${esc(hbGrpName(g))} ${hs.length}</h3><div class="g3">${hs.map(card).join('')}</div>` : ''; }).join('') : (list.length ? `<div class="g3">${list.map(card).join('')}</div>` : '');
   return busy + top + rev + '<div id="live">' + res + chips + (q && !r ? `<small class="hint" style="display:block;margin:-4px 0 8px">제목·문서번호에 「${esc(state.hbsq)}」가 들어간 편람 · 본문까지 찾으려면 「검색」을 누르세요</small>` : '') + (grid ? grid : `<div class="card"><small class="hint">${all.length ? '해당하는 편람이 없어요.' : '아직 저장된 편람이 없어요. 위의 「편람 PDF 불러오기」로 파일 앱(OneDrive 등)의 편람 PDF를 모두 골라 한 번에 불러오세요.'}</small></div>`)
     + `<div style="height:10px"></div><small class="hint">파일 이름의 「KR S-06010 연동장치 일반사항(250630, Rev.9)」에서 문서번호·개정일·Rev를 자동으로 읽어요. 저장된 편람 ${all.length}개${all.some(h => !h.indexed) ? ` · <button class="btn ghost sm" id="hb-reindex">검색 준비 다시 하기</button>` : ''}</small>`;
 }
@@ -2145,21 +2145,75 @@ function hbListHTML() {
     <div class="btns" style="margin-top:8px"><button class="btn sm" data-hbopen="${h.id}">📖 열기</button><button class="btn ghost sm" data-hbinfo="${h.id}">개정사항 · 정보</button></div></div>`).join('') || `<div class="card"><small class="hint">${cache.hbs.length ? '해당하는 편람이 없어요.' : '아직 저장된 편람이 없어요. 아이패드 파일 앱(OneDrive 등)에 있는 편람 PDF를 모두 골라 한 번에 불러오세요.'}</small></div>`}
   <small class="hint">저장된 편람 ${cache.hbs.length}개${cache.hbs.some(h => !h.indexed) ? ` · <button class="btn ghost sm" id="hb-reindex">검색 준비 다시 하기</button>` : ''}</small></div>`;
 }
+/* 편람 PDF에서 파란 글씨(개정된 부분)만 뽑기: 글자 색이 파랑인 텍스트를 쪽별로 모음 */
+function hbBlueRuns(ol, O) {
+  let col = null, run = '', fs = 10, sc = 1, lx = 0, ly = 0, cx = 0; const st = [], runs = [];
+  const isBlue = c => { if (!c) return false; let r, g, b; if (typeof c[0] === 'string') { const m = c[0].match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); if (!m) return false; [r, g, b] = m.slice(1).map(x => parseInt(x, 16)); } else [r, g, b] = c.map(v => v <= 1 ? v * 255 : v); return b > 180 && r < 90 && g < 90; };
+  const end = () => { const t = run.replace(/\s+/g, ' ').trim(); if (t) runs.push(t); run = ''; };
+  const sp = () => { if (run && !/\s$/.test(run)) run += ' '; };
+  /* 글자 사이 실제 간격으로 띄어쓰기 판단 (줄이 바뀌거나 글자 폭의 0.25배 이상 떨어지면 한 칸) */
+  const jump = (nx, ny) => { const em = Math.abs(fs * sc) || 10; if (Math.abs(ny - ly) > em * .5 || nx - cx > em * .25) sp(); lx = nx; ly = ny; cx = nx; };
+  for (let i = 0; i < ol.fnArray.length; i++) {
+    const fn = ol.fnArray[i], a = ol.argsArray[i];
+    if (fn === O.save) st.push(col); else if (fn === O.restore) col = st.length ? st.pop() : null;
+    else if (fn === O.setFillRGBColor) col = a; else if (fn === O.setFillGray || fn === O.setFillCMYKColor) col = null;
+    else if (fn === O.setFont) fs = +a[1] || fs;
+    else if (fn === O.beginText) { sc = 1; lx = ly = cx = 0; }
+    else if (fn === O.setTextMatrix) { const m = a.length === 1 ? a[0] : a; sc = Math.hypot(m[0], m[1]) || 1; jump(m[4], m[5]); }
+    else if (fn === O.moveText || fn === O.setLeadingMoveText) jump(lx + a[0] * sc, ly + a[1] * sc);
+    else if (fn === O.nextLine || fn === O.nextLineShowText) sp();
+    else if (fn === O.showText || fn === O.showSpacedText) {
+      let txt = '';
+      for (const g of a[0] || []) { if (typeof g === 'number') { cx -= g / 1000 * fs * sc; if (g < -250) txt += ' '; } else if (g) { txt += g.unicode || ''; cx += (g.width || 0) / 1000 * fs * sc; } }
+      if (isBlue(col)) run += txt; else if (run) end();
+    }
+  }
+  end(); return runs;
+}
+/* PDF 글자 배치 때문에 생긴 어색한 띄어쓰기 정리 */
+function hbTidy(t) {
+  t = t.replace(/\s+([,.)\]」’])/g, '$1').replace(/([(\[「‘])\s+/g, '$1').replace(/\s+/g, ' ').trim();
+  const KEEP = /^(및|등|또|각|수|것|중|후|전|시|외|내|간|위|때|곳|더|안|밖|또는|및)$/, one = x => /^[가-힣]$/.test(x) && !KEEP.test(x);
+  const w = t.split(' '), o = [];
+  for (let i = 0; i < w.length; i++) {
+    if (one(w[i])) { let j = i, g = ''; while (j < w.length && one(w[j])) g += w[j++];                       // 한 글자씩 끊긴 것은 서로 붙이고
+      if (j - i === 1 && j < w.length && /^[가-힣]/.test(w[j])) { g += w[j]; j++; }                          // 홀로 남은 한 글자는 뒤 낱말에 붙임
+      o.push(g); i = j - 1; }
+    else if (/^[A-Za-z]$/.test(w[i]) && /^[A-Za-z]$/.test(o[o.length - 1] || '')) o[o.length - 1] += w[i];
+    else o.push(w[i]);
+  }
+  return o.join(' ');
+}
+function hbChangesFromBlue(pages, info, revPage) {
+  const norm = t => t.replace(/[\s\d.,·\-–()（）‘’'"「」\[\]]/g, '');
+  const out = [], later = pages.map(x => norm(x.runs.join('')));
+  pages.forEach((x, k) => {
+    if (x.p === 1) return;                                           // 표지
+    let txt = x.runs.join(' / ').replace(/\s+/g, ' ').trim(); if (txt.length < 4) return;
+    const key = norm(txt).slice(0, 18); if (x.p !== revPage && key.length >= 10 && later.slice(k + 1).some(o => o.includes(key))) return;   // 목차 등 뒤에 다시 나오는 것은 뒤쪽만
+    txt = hbTidy(txt); const isReason = x.p === revPage || /^\d+\s*\d{4}[.\-]\s*\d{1,2}[.\-]\s*\d{1,2}/.test(txt);
+    if (isReason) { txt = txt.replace(/^\s*\d+\s*\d{4}[.\-]\s*\d{1,2}[.\-]\s*\d{1,2}\.?\s*/, ''); const cut = txt.lastIndexOf(')'); if (cut > 10) txt = txt.slice(0, cut + 1); }
+    out.push({ rev: info.rev || '', date: info.date || '', clause: isReason ? '개정 사유' : `${x.p}쪽`, page: x.p, before: '', after: txt.length > 300 ? txt.slice(0, 300) + '…' : txt, impact: '', auto: true });
+  });
+  return out;
+}
 async function hbImport(files, target, meta = {}) {
   const added = [], updated = [], failed = [];
   for (const [i, file] of [...files].entries()) {
     hbBusy = `편람 저장 중 (${i + 1}/${files.length}) ${file.name}`; render();
     try {
-      const info = parseHbName(file.name); if (target) { info.no = target.no; info.title = target.title; if (meta.rev) info.rev = meta.rev; if (meta.date) info.date = meta.date; }
+      const info = parseHbName(file.name); if (target) { info.no = target.no; info.title = target.title; if (meta.rev) info.rev = meta.rev; if (meta.date) info.date = meta.date; if (!info.date) info.date = today(); }
       const ex = target || (info.no ? cache.hbs.find(h => h.no === info.no) : null);
       if (ex && ex.rev && info.rev && +info.rev < +ex.rev) { failed.push(`${file.name} (이미 더 최신 Rev.${ex.rev}가 있어요)`); continue; }
       if (ex && ex.rev === info.rev && ex.date === info.date) { failed.push(`${file.name} (같은 판이 이미 있어요)`); continue; }
       const fid = uid();
       await dbPut('files', { id: fid, blob: file, name: file.name, type: 'application/pdf', size: file.size });
-      const doc = await pdfOpen(file); let revPage = 0, tocPage = 0;
+      const doc = await pdfOpen(file); let revPage = 0, tocPage = 0; const blue = [], O = ex ? (await getPdfLib()).OPS : null;
       for (let p = 1; p <= doc.numPages; p++) {
-        if (p % 5 === 1) { hbBusy = `검색 준비 중 (${i + 1}/${files.length}) ${info.no || file.name} ${p}/${doc.numPages}쪽`; render(); }
-        const pg = await doc.getPage(p), tc = await pg.getTextContent(); pg.cleanup();
+        if (p % 5 === 1) { hbBusy = `${ex ? '개정 내용 찾는 중' : '검색 준비 중'} (${i + 1}/${files.length}) ${info.no || file.name} ${p}/${doc.numPages}쪽`; render(); }
+        const pg = await doc.getPage(p), tc = await pg.getTextContent();
+        if (O) { try { const runs = hbBlueRuns(await pg.getOperatorList(), O); if (runs.length) blue.push({ p, runs }); } catch (e) { } }
+        pg.cleanup();
         const t = tc.items.map(x => x.str).join(' ').replace(/\s+/g, ' ').trim();
         if (!revPage && /개정\s*사유/.test(t)) revPage = p;
         if (!tocPage && /목\s*차/.test(t.slice(0, 40))) tocPage = p;
@@ -2172,7 +2226,9 @@ async function hbImport(files, target, meta = {}) {
         for (const x of await dbAll('hbtext')) if (x.fileId === ex.fileId) await dbDel('hbtext', x.k);
         Object.assign(ex, { title: info.title || ex.title, rev: info.rev, date: info.date, fileId: fid, fname: file.name, pages, revPage, tocPage, indexed: true, updatedAt: Date.now() });
         if (ex.newer && +ex.newer.rev <= +info.rev) delete ex.newer;
-        await dbPut('hbs', ex); updated.push(`${ex.no} Rev.${info.rev}`);
+        const auto = hbChangesFromBlue(blue, info, revPage);   // 파란 글씨 → 개정 내용 정리 (화면에는 최신이 위로)
+        ex.changes = (ex.changes || []).concat(auto.slice().reverse());
+        await dbPut('hbs', ex); updated.push(`${ex.no} Rev.${info.rev}${auto.length ? ` (개정 내용 ${auto.length}건 자동 정리)` : ''}`);
       } else {
         await dbPut('hbs', { id: uid(), no: info.no, title: info.title, rev: info.rev, date: info.date, fileId: fid, fname: file.name, pages, revPage, tocPage, indexed: true, fav: false, bookmarks: [], changes: [], history: [], createdAt: Date.now() + i });
         added.push(info.no || file.name);
@@ -2270,9 +2326,9 @@ function hbDetailHTML() {
     <label>메모</label><textarea id="hbd-memo" placeholder="예: 우리 현장 적용 조항, 자주 보는 쪽">${esc(h.memo || '')}</textarea>
     <label class="chk"><input id="hbd-fav" type="checkbox" ${h.fav ? 'checked' : ''}> ⭐ 즐겨찾기</label>
     <div class="btns"><button class="btn" id="hbd-save">💾 정보 저장</button></div>
-    <small class="hint">문서번호 앞 두 자리(KR S-<b>06</b>)로 편람 목록의 분류가 정해져요.</small></div>
+    <small class="hint">문서번호 앞 두 자리(KR S-<b>06</b> → 연동)로 편람 목록의 분류가 정해져요.</small></div>
   <h3>📄 개정 파일 추가</h3>
-  <div class="card"><div class="row">${f('hbv-rev', '새 Rev', '', 'text', '예: 10')}${f('hbv-date', '개정일', today(), 'date')}</div>
+  <div class="card"><div class="row">${f('hbv-rev', '새 Rev', '', 'text', '예: 10')}${f('hbv-date', '개정일 (비우면 파일 이름에서)', '', 'date')}</div>
     <label class="btn ghost block" style="margin-top:10px">📥 새 개정 PDF 선택해서 추가<input id="hbv-file" type="file" accept="application/pdf,.pdf" style="display:none"></label>
     <small class="hint">추가한 파일이 <b>현재판</b>이 되어 열기·검색에 바로 쓰여요. 예전 판은 아래 「보유 이력」에 남아서 열어 볼 수 있어요. 파일 이름에 Rev가 있으면 비워 둬도 돼요.</small></div>
   <h3>🗂 보유 이력 <small class="hint">${hist.length}개</small></h3>
@@ -2280,8 +2336,8 @@ function hbDetailHTML() {
     ${hist.some(x => x.fileId) ? '<small class="hint">예전 판 파일을 지우면 아이패드 공간이 늘어나요. 이력 기록은 남아요.</small>' : ''}</div>
   ${(h.bookmarks || []).length ? `<h3>🔖 북마크</h3><div class="card">${h.bookmarks.map((b, i) => `<div class="kv" style="color:var(--tx)"><button class="btn ghost sm" data-hbgo="${h.id}:${b.page}">${b.page}쪽</button><span style="flex:1;margin-left:8px">${esc(b.label)}</span><button class="btn danger sm" data-hbbm="${i}">✕</button></div>`).join('')}</div>` : ''}
   <h3>📝 개정 내용 정리 (내 메모) <small class="hint">${ch.length}건</small></h3>
-  <div class="card"><small class="hint" style="display:block;margin-bottom:8px">이 편람이 개정될 때 <b>바뀐 조항을 내가 정리해 두는 표</b>예요. 이 정보 화면에만 저장되고(백업 포함), 편람 PDF는 바뀌지 않아요.</small>
-    ${ch.slice().reverse().map((c, ri) => { const i = ch.length - 1 - ri; return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="display:flex;gap:8px"><b style="flex:1">Rev.${esc(c.rev)} · ${esc(c.date)} · ${esc(c.clause)}</b><button class="btn danger sm" data-hbcx="${i}">삭제</button></div>${c.before ? `<div class="m">변경 전: ${esc(c.before)}</div>` : ''}${c.after ? `<div class="m">변경 후: ${esc(c.after)}</div>` : ''}${c.impact ? `<div class="m" style="color:var(--acc)">현장 영향: ${esc(c.impact)}</div>` : ''}</div>`; }).join('')}
+  <div class="card"><small class="hint" style="display:block;margin-bottom:8px">이 편람이 개정될 때 <b>바뀐 내용을 정리해 두는 표</b>예요. 개정 파일을 넣으면 <b>파란 글씨(개정 부분)를 쪽별로 자동으로 채워요</b> — 필요 없는 줄은 삭제하고, 직접 추가도 할 수 있어요. 이 정보 화면에만 저장되고(백업 포함), 편람 PDF는 바뀌지 않아요.</small>
+    ${ch.slice().reverse().map((c, ri) => { const i = ch.length - 1 - ri; return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="display:flex;gap:8px"><b style="flex:1">Rev.${esc(c.rev)} · ${esc(c.date)}${c.clause ? ' · ' + esc(c.clause) : ''}${c.auto ? ' <span class="chip gry">자동</span>' : ''}</b>${c.page ? `<button class="btn ghost sm" data-hbgo="${h.id}:${c.page}">${c.page}쪽 보기</button>` : ''}<button class="btn danger sm" data-hbcx="${i}">삭제</button></div>${c.before ? `<div class="m">변경 전: ${esc(c.before)}</div>` : ''}${c.after ? `<div class="m">${c.auto ? '' : '변경 후: '}${esc(c.after)}</div>` : ''}${c.impact ? `<div class="m" style="color:var(--acc)">현장 영향: ${esc(c.impact)}</div>` : ''}</div>`; }).join('')}
     <details style="margin-top:8px"><summary style="font-weight:700;cursor:pointer;min-height:36px">＋ 정리 항목 추가</summary>
     <div class="row"><div><label>Rev</label><input id="hbc-rev" type="text" value="${esc(h.rev || '')}"></div><div><label>개정일</label><input id="hbc-date" type="date" value="${esc(h.date || '')}"></div></div>
     <label>조항</label><input id="hbc-clause" type="text" placeholder="예: 3.2 신호기 설치위치">
@@ -2355,7 +2411,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '2.1 (2026-12-04)';
+const APP_VER = '2.2 (2026-12-04)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -2487,7 +2543,7 @@ const go = async tab => {
   if (tab === 'journal' && state.tab !== 'journal') { state.ll = 'write'; sform = null; spform = null; tplDraft = null; }
   if (tab === 'ref') state.mtab = 'trades';
   if (tab === 'data') state.dsec = '';
-  if (tab === 'man' && state.tab !== 'man') state.hbs = 'home';
+  if (tab === 'man' && state.tab !== 'man') { state.hbs = 'home'; state.hbsq = ''; state.hbRes = null; state.hbCat = ''; hbform = null; }
   if (tab === 'log') { state.sub = newLog ? 'input' : 'list'; form = null; }
   state.tab = tab; render(); window.scrollTo(0, 0);
 };
