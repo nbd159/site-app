@@ -251,6 +251,41 @@ header .hd-d{font-size:14px;opacity:.8;white-space:nowrap}
 .cslot .scene{min-height:96px}
 .cslot .cs-n{font-weight:700}
 .cslot .btns{margin-top:6px}
+/* ---- 1.8 작업일보 단계형 · 공정률 ---- */
+.lsteps{display:flex;align-items:center;margin:0 0 12px}
+.lsteps button{display:flex;align-items:center;gap:7px;border:0;background:none;padding:4px 0;color:var(--sub);font-weight:700;font-size:14px;white-space:nowrap}
+.lsteps button i{width:32px;height:32px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;border:2px solid var(--line);font-size:15px}
+.lsteps button.on{color:var(--tx)}.lsteps button.on i,.lsteps button.done i{background:var(--acc);border-color:var(--acc);color:#1b1205}
+.lsteps .ln{flex:1;height:3px;border-radius:2px;background:var(--line);margin:0 8px;min-width:10px}.lsteps .ln.done{background:var(--acc)}
+.lguide{display:flex;align-items:flex-end;gap:14px;margin-bottom:12px}
+.lguide img{display:block;width:180px;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:14px;flex:none}
+.lguide .bub{flex:1;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;box-shadow:var(--sh)}
+.lguide .bub small{color:var(--acc);font-weight:700}.lguide .bub b{display:block;font-size:19px;margin-top:2px}.lguide .bub span{display:block;font-size:14px;color:var(--sub);margin-top:2px}
+.lbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;box-shadow:0 -4px 16px rgba(0,0,0,.12)}
+.lbar .btn{min-height:54px;font-size:17px}.lbar .mid{flex:1;text-align:center;font-size:13px;color:var(--sub)}
+.lbar #lb-prev{width:130px}.lbar #lb-next{min-width:200px}
+.stp{display:flex;gap:6px;align-items:center;min-width:0}
+.stp input{flex:1;min-width:0;text-align:center;font-size:20px;font-weight:700;padding:10px 4px;border:2px solid var(--acc)!important}
+.stp button{flex:none;width:44px;height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--tx);font-size:22px;font-weight:700}
+.rgrid{grid-template-columns:76px 1fr 1fr}
+.lsum{display:grid;grid-template-columns:110px 1fr;gap:8px 12px;font-size:15px}.lsum dt{color:var(--sub)}.lsum dd{margin:0}
+#toast{bottom:110px}
+.pg-hero{position:relative;border-radius:16px;overflow:hidden;margin-bottom:12px;background:#000;box-shadow:var(--sh)}
+.pg-hero img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;max-height:380px}
+:root[data-theme=dark] .pg-hero img{filter:brightness(.88)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pg-hero img{filter:brightness(.88)}}
+.pg-ov{position:absolute;left:0;right:0;bottom:0;padding:44px 20px 16px;background:linear-gradient(transparent,rgba(10,12,16,.93) 42%);color:#fff;display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+.pg-ov .big{font-size:48px;line-height:1.05;color:#fff}
+.pg-ov .lab{font-size:13px;color:#cfd5dd}
+.pg-st{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 22px}
+.pg-st b{font-size:21px;display:block}
+.up{color:#4ADE80}.dn{color:#F87171}.eq{color:#cfd5dd}
+.tcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:7px;box-shadow:var(--sh)}
+.tcard .tt{display:flex;align-items:baseline;gap:8px}.tcard .tt b{flex:1;font-size:16px}.tcard .tt em{font-style:normal;font-size:20px;font-weight:800;color:var(--acc)}
+.tbar{position:relative;height:9px;border-radius:5px;background:var(--line)}.tbar i{display:block;height:9px;border-radius:5px;background:var(--acc)}.tbar u{position:absolute;top:-4px;width:2px;height:17px;background:var(--tx)}
+.tcard .tm{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--sub)}
+@media(max-width:600px){.tcards{grid-template-columns:minmax(0,1fr)}.lsteps button span{display:none}}
 pre.code{white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:220px;overflow:auto}
 </style>
 </head>
@@ -397,7 +432,7 @@ async function startLog(id) {
       toast(id ? '저장하지 않은 수정 내용을 복구했어요' : '작성 중이던 일보를 복구했어요');
     } }
   form = { log, isNew: !id, photos, removed, restored };
-  if (id) { const keep = { log: form.log, photos: form.photos }; form.log = JSON.parse(JSON.stringify(log)); ckMigrate(form.log); if (restored) { form.orig = ''; } else form.orig = logSig(); form.log = keep.log; ckMigrate(form.log); } state.ckFac = ''; state.ckInst = ''; state.ckOpen = false;
+  if (id) { const keep = { log: form.log, photos: form.photos }; form.log = JSON.parse(JSON.stringify(log)); ckMigrate(form.log); if (restored) { form.orig = ''; } else form.orig = logSig(); form.log = keep.log; ckMigrate(form.log); } state.ckFac = ''; state.ckInst = ''; state.ckOpen = false; state.lstep = 1;
   state.tab = 'log'; state.sub = 'input';
   render(); window.scrollTo(0, 0);
 }
@@ -427,7 +462,7 @@ function resCardHTML(r, i) {
   return `<div class="rcard" data-ri="${i}"><div class="rtop"><button type="button" class="r-pick ${t ? '' : 'empty'}" data-pick="${i}">${t ? `${t.code ? `<small class="hint">${esc(t.code)}</small><br>` : ''}${esc(t.name)}` : '🔍 공종 검색해서 선택'}</button><input type="hidden" class="r-trade" value="${esc(r.tradeId || '')}"><button type="button" class="r-del" data-rr="${i}" aria-label="삭제">✕</button></div>
     <div class="rgrid"><span></span><span class="h">반입</span><span class="h">설치</span>
       <span class="h" style="text-align:left">이전 누계</span><span class="v r-pi">-</span><span class="v r-ps">-</span>
-      <b style="font-size:14px">오늘 실적</b><input class="r-in" type="number" inputmode="decimal" placeholder="0" value="${esc(r.inQty)}"><input class="r-set" type="number" inputmode="decimal" placeholder="0" value="${esc(r.setQty)}">
+      <b style="font-size:14px">오늘 실적</b><div class="stp"><button type="button" data-stp="-1" aria-label="반입 줄이기">−</button><input class="r-in" type="number" inputmode="decimal" placeholder="0" value="${esc(r.inQty)}"><button type="button" data-stp="1" aria-label="반입 늘리기">+</button></div><div class="stp"><button type="button" data-stp="-1" aria-label="설치 줄이기">−</button><input class="r-set" type="number" inputmode="decimal" placeholder="0" value="${esc(r.setQty)}"><button type="button" data-stp="1" aria-label="설치 늘리기">+</button></div>
       <span class="h" style="text-align:left">누계 (자동)</span><span class="v tot r-ci">-</span><span class="v tot r-cs">-</span></div>
     <small class="r-info"></small></div>`;
 }
@@ -472,7 +507,7 @@ function tradePicker(cur, cb) {
   };
   $('#pk-q').addEventListener('input', draw); $('#pk-x').onclick = () => el.remove();
   el.addEventListener('click', e => { if (e.target === el) el.remove(); });
-  draw(); setTimeout(() => $('#pk-q').focus(), 50);
+  draw(); setTimeout(() => { const q = $('#pk-q'); if (q) q.focus(); }, 50);
 }
 /* ---------- 주요시설물 시공 체크리스트 (6종) ---------- */
 /* t: min(이상) max(이하·이내) range(범위) eq(정확히) visual(육안·선택) aftable(AF 송신케이블 표) */
@@ -713,36 +748,74 @@ function ckSummaryText(l, onlyNg) {
   return out.join(' / ');
 }
 
+const LSTEPS = [
+  { t: '기본 정보', g: '날짜·날씨·인원·구간과 작업내용을 적어요', s: '구간은 STA로 적어 두면 나중에 찾기 쉬워요' },
+  { t: '실적 입력', g: '오늘 한 공종의 수량을 넣어 주세요', s: '− / + 로 1씩 바꿀 수 있어요. 없으면 「다음」으로 건너뛰어도 돼요' },
+  { t: '체크·사진', g: '설치한 시설물을 체크하고 사진을 남겨요', s: '해당 없으면 건너뛰어도 돼요' },
+  { t: '확인·저장', g: '특이사항을 적고 저장하면 끝!', s: '저장하면 홈 그림이 「작성 완료」로 바뀌어요' }];
+function lstepsHTML() {
+  const n = state.lstep || 1;
+  return `<div class="lsteps">${LSTEPS.map((x, i) => `<button type="button" data-lstep="${i + 1}" class="${i + 1 === n ? 'on' : ''} ${i + 1 < n ? 'done' : ''}"><i>${i + 1 < n ? '✓' : i + 1}</i><span>${x.t}</span></button>${i < 3 ? `<span class="ln ${i + 1 < n ? 'done' : ''}"></span>` : ''}`).join('')}</div>`;
+}
+function lguideHTML() {
+  const n = state.lstep || 1, x = LSTEPS[n - 1], src = charSrc(form.isNew ? 'log_off' : 'log_on');
+  return `<div class="lguide">${src ? `<img src="${src}" alt="">` : ''}<div class="bub"><small>${n}단계 · ${x.t}</small><b>${x.g}</b><span>${x.s}</span></div></div>`;
+}
+function lsumHTML() {
+  const l = form.log, res = (l.results || []).filter(r => r.tradeId), cc = ckCounts(l);
+  return `<dl class="lsum"><dt>날짜</dt><dd>${l.date ? fmtDate(l.date) : '-'} ${esc(l.weather || '')}${l.crew ? ` · ${esc(l.crew)}명` : ''}${l.section ? ` · ${esc(l.section)}` : ''}</dd>
+    <dt>작업내용</dt><dd>${esc((l.progress || '').slice(0, 80)) || '<span class="hint">비어 있음</span>'}</dd>
+    <dt>실적</dt><dd>${res.length ? res.map(r => `${esc(tradeName(r.tradeId))} <small class="hint">반입 ${fmtN(r.inQty)} · 설치 ${fmtN(r.setQty)}</small>`).join('<br>') : '<span class="hint">없음</span>'}</dd>
+    <dt>체크리스트</dt><dd>${cc.ok || cc.ng ? `✔ ${cc.ok}${cc.ng ? ` · <b style="color:var(--bad)">✖ ${cc.ng}</b>` : ''}` : '<span class="hint">없음</span>'}</dd>
+    <dt>사진</dt><dd>${form.photos.length}장</dd></dl>`;
+}
+function lbarHTML() {
+  const n = state.lstep || 1;
+  return `<div class="lbar" id="lbar"><button class="btn ghost" id="lb-prev" ${n === 1 ? 'disabled style="opacity:.4"' : ''}>‹ 이전</button><div class="mid">${n} / 4 · 자동 임시저장${n < 4 ? ` · <a href="#" id="lb-save" style="color:var(--pri);font-weight:700">바로 저장</a>` : ''}</div><button class="btn cta" id="lb-next" style="background:var(--acc);color:#1b1205">${n < 4 ? `다음: ${LSTEPS[n].t} ›` : '💾 저장'}</button></div>`;
+}
+function goStep(n) {
+  collectLog(); state.lstep = Math.max(1, Math.min(4, n));
+  document.querySelectorAll('.lstep').forEach(el => el.hidden = +el.dataset.step !== state.lstep);
+  const st = $('#lsteps'); if (st) st.innerHTML = lstepsHTML(); const gd = $('#lguide'); if (gd) gd.innerHTML = lguideHTML();
+  const sm = $('#lsum'); if (sm && state.lstep === 4) sm.innerHTML = lsumHTML();
+  const bar = $('#lbar'); if (bar) bar.outerHTML = lbarHTML();
+  bindSteps(); window.scrollTo(0, 0);
+}
+function bindSteps() {
+  document.querySelectorAll('[data-lstep]').forEach(b => b.onclick = () => goStep(+b.dataset.lstep));
+  const pv = $('#lb-prev'), nx = $('#lb-next'), sv = $('#lb-save');
+  if (pv) pv.onclick = () => goStep((state.lstep || 1) - 1);
+  if (nx) nx.onclick = () => (state.lstep || 1) < 4 ? goStep((state.lstep || 1) + 1) : saveLog();
+  if (sv) sv.onclick = e => { e.preventDefault(); saveLog(); };
+}
 function logFormHTML() {
-  const l = form.log;
+  const l = form.log, n = state.lstep || 1, sec = (k, h) => `<div class="lstep" data-step="${k}" ${k === n ? '' : 'hidden'}>${h}</div>`;
   if (form.isNew && cache.trades.length && !(l.results || []).length) l.results = [{ tradeId: '', inQty: '', setQty: '' }];
   ckMigrate(l);
-  return `
-  <h2>${form.isNew ? '오늘 작업일보' : '일보 수정'}</h2>
-  <div class="card">
+  return `<div id="lsteps">${lstepsHTML()}</div><div id="lguide">${lguideHTML()}</div>
+  ${sec(1, `<div class="card">
     <label>날짜</label><input id="f-date" type="date" value="${esc(l.date)}">
     <div class="row">
       <div><label>날씨</label><select id="f-weather">${WEATHER.map(w => `<option ${l.weather === w ? 'selected' : ''}>${w}</option>`).join('')}</select></div>
       <div><label>투입인원(명)</label><input id="f-crew" type="number" inputmode="numeric" value="${esc(l.crew)}"></div>
       <div><label>구간 / STA</label><input id="f-section" type="text" placeholder="예: 1+250~1+270" value="${esc(l.section)}"></div>
     </div>
-    <label>작업내용</label><textarea id="f-progress" placeholder="예: 신호케이블 포설, 전철주 기초 타설">${esc(l.progress)}</textarea>
-    <label>실적상세 (오늘 반입·설치 수량)</label>
-    <div id="res">${resRowsHTML()}</div>
-    <label>시공 체크리스트</label>
-    <div id="chk">${checksHTML()}</div>
-    <label>특이사항 · 히스토리</label><textarea id="f-special" placeholder="지시사항, 민원, 사고·아차사고, 설계변경, 협의 내용 등">${esc(l.special)}</textarea>
-    <label class="chk" style="margin-top:8px"><input id="f-imp" type="checkbox" ${l.important ? 'checked' : ''}> ⭐ 중요 표시 (따로 보고하거나 나중에 찾아야 할 내용)</label>
-    ${l.drawingNote || l.drawing ? `<small class="hint">이전 도면 비교 기록: ${l.drawing === 'ok' ? '일치' : l.drawing === 'diff' ? '차이 있음' : ''} ${esc(l.drawingNote || '')}</small>` : ''}
+    <label>작업내용</label><textarea id="f-progress" placeholder="예: 신호케이블 포설, 전철주 기초 타설">${esc(l.progress)}</textarea></div>`)}
+  ${sec(2, `<div class="card"><label style="margin-top:0">실적상세 (오늘 반입·설치 수량)</label><div id="res">${resRowsHTML()}</div></div>`)}
+  ${sec(3, `<div class="card"><label style="margin-top:0">시공 체크리스트</label><div id="chk">${checksHTML()}</div>
     <label>작업사진</label>
     <label class="btn ghost block" style="margin:0">📷 사진 촬영 / 선택<input id="f-file" type="file" accept="image/*" multiple style="display:none"></label>
     <div id="photos" class="photos">${photosHTML()}</div>
-    <small class="hint">사진은 이 기기 안에만 저장돼요. 용량 절약을 위해 자동으로 줄여서 저장해요.</small>
+    <small class="hint">사진은 이 기기 안에만 저장돼요. 용량 절약을 위해 자동으로 줄여서 저장해요.</small></div>`)}
+  ${sec(4, `<div class="card"><label style="margin-top:0">특이사항 · 히스토리</label><textarea id="f-special" placeholder="지시사항, 민원, 사고·아차사고, 설계변경, 협의 내용 등">${esc(l.special)}</textarea>
+    <label class="chk" style="margin-top:8px"><input id="f-imp" type="checkbox" ${l.important ? 'checked' : ''}> ⭐ 중요 표시 (따로 보고하거나 나중에 찾아야 할 내용)</label>
+    ${l.drawingNote || l.drawing ? `<small class="hint">이전 도면 비교 기록: ${l.drawing === 'ok' ? '일치' : l.drawing === 'diff' ? '차이 있음' : ''} ${esc(l.drawingNote || '')}</small>` : ''}</div>
+    <h3>입력 내용 확인</h3><div class="card" id="lsum">${n === 4 ? lsumHTML() : ''}</div>
     <div class="btns">
-      <button class="btn" id="f-save">저장</button>
+      <button class="btn" id="f-save">💾 저장</button>
       ${form.isNew ? '' : `${form.restored ? '<button class="btn ghost" id="f-revert">↺ 저장된 내용으로 되돌리기</button>' : ''}<button class="btn ghost" id="f-new">새 일보</button><button class="btn danger" id="f-del">삭제</button>`}
-    </div>
-  </div>`;
+    </div>`)}
+  ${lbarHTML()}`;
 }
 async function saveLog() {
   collectLog();
@@ -1390,7 +1463,7 @@ function homeHTML() {
     <div style="flex:none">${CHAR_SVG[heroK]}</div></div>
   <div class="hcards">
     ${card('log', '📝', '작업일보', S.written ? ['작성 완료', 'grn'] : ['작성 전', 'amb'], sceneHTML(S.written ? 'log_on' : 'log_off'), `오늘 · ${m}/${d}`, `누적 ${cache.logs.length}건`)}
-    ${card('prog', '📊', '공정률', !rows.length ? ['공종 등록 전', 'gry'] : S.rose ? [`오늘 ▲${(S.rise * 100).toFixed(1)}%p`, 'grn'] : ['오늘 변동 없음', 'gry'], sceneHTML(S.rose ? 'prog_on' : 'prog_off'), rows.length ? `계획 ${pct(o.plan)} · ${pd >= 0 ? '+' : ''}${pd.toFixed(1)}%p` : '공종마스터 등록 필요', rows.length ? `실행 ${pct(o.act)}` : '')}
+    ${card('prog', '📊', '공정률', !rows.length ? ['공종 등록 전', 'gry'] : S.rose ? [`오늘 ▲${(S.rise * 100).toFixed(1)}%p`, 'grn'] : ['오늘 변동 없음', 'gry'], sceneHTML(S.rose ? 'prog_on' : 'prog_off'), rows.length ? `어제 ${pct(o.act - S.rise)}` : '공종마스터 등록 필요', rows.length ? `실행 ${pct(o.act)}` : '')}
     ${card('draw', '📐', '도면', [`${cache.drawings.length}건`, 'gry'], sceneHTML('draw'), cache.drawings[cache.drawings.length - 1] ? esc(cache.drawings[cache.drawings.length - 1].title || cache.drawings[cache.drawings.length - 1].name || '최근 도면') : '도면 등록 전', '')}
     ${card('man', '📘', '편람', !cache.hbs.length ? ['미등록', 'gry'] : S.newer ? [`새 개정 ${S.newer}`, 'red'] : ['최신', 'grn'], sceneHTML(S.newer ? 'hb_on' : 'hb_off'), `편람 ${cache.hbs.length}개`, S.hd === null ? '확인 안 함' : S.hd === 0 ? '오늘 확인' : `확인 ${S.hd}일 전`)}
     ${card('journal', '📓', 'Lessons', [`${cache.journals.length}건`, 'gry'], sceneHTML('lesson'), `이번 달 ${mc}건`, `⭐ ${cache.journals.filter(j => j.star).length}`)}
@@ -1428,14 +1501,31 @@ function soonHTML() {
   const m = state.tab === 'draw' ? ['📐 도면', '3단계', '도면 PDF·이미지 등록, 확대·이동, 펜·형광펜·메모 마킹, 개정 관리'] : ['📘 편람', '4단계', '철도신호편람 PDF 저장·검색, 개정사항 정리, 주 1회 개정 확인 알림'];
   return `<h2>${m[0]}</h2><div class="card"><p style="margin-top:0">이 화면은 ${m[1]}에서 만들어요.</p><small class="hint">${m[2]}</small></div>`;
 }
+const addDays = (d, n) => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
+/* 기준: 어제 · 이번 주(주는 일요일에 마감 → 직전 일요일 대비) · 이번 달(전월 말일 대비) */
+function progBases(cut) {
+  const dow = new Date(cut + 'T00:00').getDay(), wk = addDays(cut, -(((dow + 6) % 7) + 1));
+  const [y, m] = cut.split('-').map(Number), me = new Date(y, m - 1, 0), mb = me.getFullYear() + '-' + pad(me.getMonth() + 1) + '-' + pad(me.getDate());
+  return { yd: addDays(cut, -1), wk, mb };
+}
+const dlt = d => Math.abs(d) < 5e-5 ? '<b class="eq">변동 없음</b>' : `<b class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲' : '▼'}${Math.abs(d * 100).toFixed(1)}%p</b>`;
 function progHTML() {
   const cut = state.cut || today(), rows = calcProgress(cut);
   const head = `<div class="card"><div class="row"><div><label>기준일 (이 날짜까지의 실적)</label><input id="p-cut" type="date" value="${esc(cut)}"></div><div style="display:flex;align-items:flex-end"><button class="btn ghost block" data-go="ref">⚙ 공종마스터 관리</button></div></div></div>`;
   if (!rows.length) return head + `<div class="card"><p style="margin-top:0">아직 등록된 공종이 없어요.</p><small class="hint">공종마스터에 계약수량과 가중치를 넣고(CSV로 한 번에 불러올 수도 있어요), 일보에서 반입·설치 수량을 입력하면 공정률이 계산돼요.</small></div>`;
-  const o = overall(rows), diff = o.act - o.plan;
-  return head + `<div class="card dn" style="justify-content:center;flex-wrap:wrap">${donut(o.act, 180, '전체 공정률')}<div><div class="kv" style="margin:0">계획 ${pct(o.plan)}</div><div class="${diff >= 0 ? 'pos' : 'neg'}" style="font-size:24px;font-weight:800">${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff * 100).toFixed(1)}%p</div><small class="hint">${fmtDate(cut)} 기준${Math.abs(o.w - 100) > 0.01 ? `<br>가중치 합계 ${fmtN(o.w)}% → 비율로 환산` : ''}</small></div></div>
-  <div class="dgrid">${rows.map(r => { const d = r.rate - r.plan, hasPlan = r.t.plan !== '' && r.t.plan != null; return `<div class="card dn">${donut(r.rate, 104)}<div style="min-width:0"><div style="font-weight:700">${esc(r.t.name)}</div><div class="kv" style="display:block;margin-top:2px">반입 ${fmtN(r.cin)} / ${fmtN(r.t.qty)} ${esc(r.t.unit || '')} (${pct(r.rin)})<br>설치 ${fmtN(r.cset)} (${pct(r.rset)})${hasPlan ? `<br>계획 ${pct(r.plan)} <span class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}%p</span>` : ''}<br>${r.last ? '최근 ' + fmtDate(r.last) : '실적 없음'}</div></div></div>`; }).join('')}</div>
-  <div style="height:10px"></div><small class="hint">실행공종률 = (반입률×반입가중치 + 설치률×설치가중치) ÷ (반입가중치+설치가중치). 전체 공정률 = 공종별 실행률의 전체가중치 가중평균이에요.</small>`;
+  const o = overall(rows), B = progBases(cut), oy = overall(calcProgress(B.yd)), ow = overall(calcProgress(B.wk)), om = overall(calcProgress(B.mb));
+  const rise = o.act - oy.act, src = charSrc(rise > 5e-5 ? 'prog_on' : 'prog_off');
+  const md = d => { const [, mm, dd] = d.split('-').map(Number); return `${mm}/${dd}`; };
+  const hero = `<div class="pg-hero">${src ? `<img src="${src}" alt="">` : `<div style="height:240px"></div>`}
+    <div class="pg-ov"><div style="flex:1;min-width:200px"><span class="chip ${rise > 5e-5 ? 'grn' : 'gry'}" style="${rise > 5e-5 ? '' : 'color:#e5e7eb;background:rgba(255,255,255,.16)'}">${cut === today() ? '오늘' : fmtDate(cut)} ${rise > 5e-5 ? `▲${(rise * 100).toFixed(1)}%p 상승` : '변동 없음'}</span><div class="lab" style="margin-top:6px">실행 공정률 · ${fmtDate(cut)} 기준</div><div class="big">${pct(o.act)}</div></div>
+    <div class="pg-st"><div><div class="lab">어제 (${md(B.yd)})</div><b>${pct(oy.act)}</b></div><div><div class="lab">어제 대비</div>${dlt(rise)}</div>
+      <div><div class="lab">이번 주 (${md(B.wk)} 일요일 대비)</div>${dlt(o.act - ow.act)}</div><div><div class="lab">이번 달 (${md(B.mb)} 말일 대비)</div>${dlt(o.act - om.act)}</div></div></div></div>`;
+  const cards = rows.map(r => { const hasPlan = r.t.plan !== '' && r.t.plan != null, d = r.rate - r.plan;
+    return `<div class="tcard"><div class="tt"><b>${esc(r.t.name)}</b><em>${pct(r.rate)}</em></div><div class="tbar"><i style="width:${Math.min(100, r.rate * 100).toFixed(1)}%"></i>${hasPlan ? `<u style="left:calc(${Math.min(100, r.plan * 100).toFixed(1)}% - 1px)"></u>` : ''}</div>
+      <div class="tm"><span>반입 ${fmtN(r.cin)}/${fmtN(r.t.qty)} · 설치 ${fmtN(r.cset)} ${esc(r.t.unit || '')}</span>${hasPlan ? `<b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}%p</b>` : ''}</div>
+      <div class="tm"><span>${r.last ? '최근 실적 ' + fmtDate(r.last) : '실적 없음'}</span>${hasPlan ? `<span>계획 ${pct(r.plan)}</span>` : ''}</div></div>`; }).join('');
+  return head + hero + `<div class="sec-h">공종별 실행률<span style="font-weight:400;font-size:13px">${rows.some(r => r.t.plan !== '' && r.t.plan != null) ? '흰 선 = 계획' : ''}</span></div><div class="tcards">${cards}</div>
+  <div style="height:10px"></div><small class="hint">실행공종률 = (반입률×반입가중치 + 설치률×설치가중치) ÷ (반입가중치+설치가중치). 전체 공정률 = 공종별 실행률의 전체가중치 가중평균이에요.${Math.abs(o.w - 100) > 0.01 ? ` 가중치 합계 ${fmtN(o.w)}% → 비율로 환산.` : ''} 이번 주는 일요일에 마감, 이번 달은 말일에 마감해서 비교해요.</small>`;
 }
 function tradesHTML() {
   state.mtab = 'trades';
@@ -2079,7 +2169,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '1.7.1 (2026-12-03)';
+const APP_VER = '1.8 (2026-12-03)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -2146,7 +2236,8 @@ function bind() {
         }
         e.target.value = ''; $('#photos').innerHTML = photosHTML(); bindPhotoRm(); saveDraft();
       }, 'change');
-      bindPhotoRm(); bindRes();
+      bindPhotoRm(); bindRes(); bindSteps();
+      const rs = $('#res'); if (rs && !rs._stp) { rs._stp = 1; rs.addEventListener('click', e => { const b = e.target.closest('[data-stp]'); if (!b) return; const inp = b.parentNode.querySelector('input'); inp.value = Math.max(0, Math.round((num(inp.value) + +b.dataset.stp) * 100) / 100); inp.dispatchEvent(new Event('input', { bubbles: true })); }); }
     }
     if (state.sub === 'list') {
       on('q', e => { state.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); }, 'input');
