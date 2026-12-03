@@ -2116,7 +2116,7 @@ function hbHTML() {
     : `<div class="revc"><b style="font-size:16px">✅ ${all.length ? '최신 상태예요' : '편람을 불러와 주세요'}</b><span class="hint"> · 개정 확인 ${dtx}</span>${btns}</div>`;
   const r = state.hbRes;
   const res = r ? `<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="flex:1">"${esc(r.q)}" 본문 검색 ${r.items.length}건${r.items.length >= 200 ? ' (200건까지)' : ''}</b><button class="btn ghost sm" id="hbs-clear">지우기</button></div>${r.items.map(it => `<div class="item" data-hbgo="${it.hid}:${it.page}" style="padding:8px 0;border-top:1px solid var(--line)"><div class="t">${esc(it.no)} ${esc(it.title)} · ${it.page}쪽</div><div class="m">…${it.snip}…</div></div>`).join('') || '<small class="hint">본문에서 찾지 못했어요.</small>'}<small class="hint">결과를 누르면 그 쪽이 열려요.</small></div>` : '';
-  const cat = state.hbCat || '', q = (state.hbsq || '').replace(/\s+/g, '').toLowerCase();
+  const cat = state.hbCat || '', q = r ? '' : (state.hbsq || '').replace(/\s+/g, '').toLowerCase();
   const inCat = (h, c) => c === '⭐' ? h.fav : (HB_CATS.find(x => x[0] === c) || [0, []])[1].some(k => (h.title || '').includes(k));
   const cats = [['', all.length], ...HB_CATS.map(([c]) => [c, all.filter(h => inCat(h, c)).length]).filter(x => x[1]), ...(all.some(h => h.fav) ? [['⭐', all.filter(h => h.fav).length]] : [])];
   const list = all.filter(h => (!cat || inCat(h, cat)) && (!q || [h.no, h.title].join('').replace(/\s+/g, '').toLowerCase().includes(q))).sort((a, b) => (!!b.newer - !!a.newer) || hbSort(a, b));
