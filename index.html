@@ -234,15 +234,20 @@ header .hd-d{font-size:14px;opacity:.8;white-space:nowrap}
 .hcard .cb{display:flex;justify-content:space-between;gap:8px;font-size:13px}
 .hcard .cb span{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hcard .cb b{white-space:nowrap}
-.scene{height:96px;border-radius:12px;background:var(--scene);position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center}
+.scene{flex:1 0 auto;min-height:96px;border-radius:12px;background:var(--scene);position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center}
 .scene::before{content:"";position:absolute;left:14%;right:14%;top:22%;bottom:0;background:var(--scene2);border-radius:999px 999px 0 0}
 .scene::after{content:"";position:absolute;left:0;right:0;bottom:7px;height:3px;background:var(--rail)}
 .scene>*{position:relative;z-index:1}
 .scene img.ci{height:92px;width:auto;max-width:92%;object-fit:contain;margin-bottom:2px}
 .scene svg{display:block}
+.scene.full{aspect-ratio:16/9;min-height:0;background:#000}
+.scene.full::before,.scene.full::after{display:none}
+.scene.full img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+:root[data-theme=dark] .scene.full img{filter:brightness(.88)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .scene.full img{filter:brightness(.88)}}
 @media(max-width:600px){.hcards{grid-template-columns:minmax(0,1fr)}}
-.cslot{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-.cslot .scene{height:96px}
+.cslot{display:grid;grid-template-columns:170px 1fr;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.cslot .scene{min-height:96px}
 .cslot .cs-n{font-weight:700}
 .cslot .btns{margin-top:6px}
 pre.code{white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:220px;overflow:auto}
@@ -1346,13 +1351,17 @@ function donut(rate, size = 140, sub = '') {
 const CHAR_SLOTS = [
   { k: 'log_off', card: '작업일보', st: '미작성 (오늘 일보 없음)' }, { k: 'log_on', card: '작업일보', st: '작성 완료 (오늘 일보 있음)' },
   { k: 'prog_on', card: '공정률', st: '상승 (오늘 실적으로 공정률이 오름)' }, { k: 'prog_off', card: '공정률', st: '미상승 (오늘 오른 공정률 없음)' },
-  { k: 'hb_on', card: '편람', st: '새 개정 발견' }, { k: 'hb_off', card: '편람', st: '새 개정 없음' }];
+  { k: 'hb_on', card: '편람', st: '새 개정 발견' }, { k: 'hb_off', card: '편람', st: '새 개정 없음' },
+  { k: 'draw', card: '도면', st: '항상' }, { k: 'lesson', card: 'Lessons', st: '항상' }, { k: 'backup', card: '설정 · 백업', st: '항상' }];
+const CHAR_BUILTIN = { log_off: 1, log_on: 1, prog_on: 1, prog_off: 1, hb_on: 1, hb_off: 1, draw: 1, lesson: 1, backup: 1 };
 let charUrl = {};
 async function loadCharImgs() {
   Object.values(charUrl).forEach(u => URL.revokeObjectURL(u)); charUrl = {};
   for (const sl of CHAR_SLOTS) { try { const m = await dbGet('meta', 'img-' + sl.k); if (m && m.blob) charUrl[sl.k] = URL.createObjectURL(m.blob); } catch (e) { } }
 }
-const charHTML = k => charUrl[k] ? `<img class="ci" src="${charUrl[k]}" alt="">` : CHAR_SVG[k];
+const charSrc = k => charUrl[k] || (CHAR_BUILTIN[k] ? `img/${k}.jpg` : '');
+/* 그림 칸: 내 사진 → 기본 그림(img/) → 평면 캐릭터 순서 */
+const sceneHTML = (k, svg) => { const src = charSrc(k); return src ? `<div class="scene full"><img src="${src}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('full');this.replaceWith(document.createRange().createContextualFragment(CHAR_SVG['${k}']||CHAR_SVG.lesson))"></div>` : `<div class="scene">${svg || CHAR_SVG[k]}</div>`; };
 const dayBefore = d => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() - 1); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
 function homeState() {
   const t = today(), rows = calcProgress(t), o = overall(rows), oy = overall(calcProgress(dayBefore(t)));
@@ -1371,7 +1380,7 @@ function homeHTML() {
   const heroT = !S.written ? '작업일보가 아직이에요.<br>퇴근 전에 같이 써요!' : warn ? (S.newer ? `편람에 새 개정이 ${S.newer}건 있어요.<br>확인해 주세요!` : '백업한 지 오래됐어요.<br>백업을 확인해 주세요!') : '오늘 기록 끝!<br>수고 많으셨어요 👍';
   const g = gdrive || {};
   const mc = cache.journals.filter(j => (j.date || '').slice(0, 7) === t.slice(0, 7)).length;
-  const card = (go, icon, title, chip, img, l, r) => `<button class="hcard" data-go="${go}"><div class="ct"><i>${icon}</i><b>${title}</b><span class="chip ${chip[1]}">${chip[0]}</span></div><div class="scene">${img}</div><div class="cb"><span>${l}</span><b>${r}</b></div></button>`;
+  const card = (go, icon, title, chip, img, l, r) => `<button class="hcard" data-go="${go}"><div class="ct"><i>${icon}</i><b>${title}</b><span class="chip ${chip[1]}">${chip[0]}</span></div>${img}<div class="cb"><span>${l}</span><b>${r}</b></div></button>`;
   const pd = (o.act - o.plan) * 100;
   const recent = cache.logs.slice(0, 3).map(l => { const [, lm, ld] = l.date.split('-').map(Number); const tr = (l.results || []).map(r => tradeName(r.tradeId)).filter(Boolean); return `<div class="rl" data-openlog="${esc(l.id)}"><div class="dt">${lm}/${ld}<small>${DOW[new Date(l.date + 'T00:00').getDay()]}</small></div><div class="bd"><b>${l.important ? '⭐ ' : ''}${esc(l.section || (tr[0] || l.trade || '작업일보'))}</b><small>${esc(tr.length ? tr.join(' · ') : (l.progress || '').slice(0, 60) || '내용 없음')}</small></div></div>`; }).join('');
   return `<div class="h-hero"><div class="hx"><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip amb">오늘의 신호</span><span class="chip gry">${m}월 ${d}일 ${DOW[new Date(t + 'T00:00').getDay()]}요일</span></div>
@@ -1379,12 +1388,12 @@ function homeHTML() {
     <div class="hb"><button class="btn cta" data-go="log">📝 ${S.written ? '일보 더 쓰기' : '오늘 일보 쓰기'}</button>${S.newer ? '<button class="btn ghost" data-go="man">📘 편람 확인</button>' : ''}</div></div>
     <div style="flex:none">${CHAR_SVG[heroK]}</div></div>
   <div class="hcards">
-    ${card('log', '📝', '작업일보', S.written ? ['작성 완료', 'grn'] : ['작성 전', 'amb'], charHTML(S.written ? 'log_on' : 'log_off'), `오늘 · ${m}/${d}`, `누적 ${cache.logs.length}건`)}
-    ${card('prog', '📊', '공정률', !rows.length ? ['공종 등록 전', 'gry'] : S.rose ? [`오늘 ▲${(S.rise * 100).toFixed(1)}%p`, 'grn'] : ['오늘 변동 없음', 'gry'], charHTML(S.rose ? 'prog_on' : 'prog_off'), rows.length ? `계획 ${pct(o.plan)} · ${pd >= 0 ? '+' : ''}${pd.toFixed(1)}%p` : '공종마스터 등록 필요', rows.length ? `실행 ${pct(o.act)}` : '')}
-    ${card('draw', '📐', '도면', [`${cache.drawings.length}건`, 'gry'], CHAR_SVG.draw, cache.drawings[cache.drawings.length - 1] ? esc(cache.drawings[cache.drawings.length - 1].title || cache.drawings[cache.drawings.length - 1].name || '최근 도면') : '도면 등록 전', '')}
-    ${card('man', '📘', '편람', !cache.hbs.length ? ['미등록', 'gry'] : S.newer ? [`새 개정 ${S.newer}`, 'red'] : ['최신', 'grn'], charHTML(S.newer ? 'hb_on' : 'hb_off'), `편람 ${cache.hbs.length}개`, S.hd === null ? '확인 안 함' : S.hd === 0 ? '오늘 확인' : `확인 ${S.hd}일 전`)}
-    ${card('journal', '📓', 'Lessons', [`${cache.journals.length}건`, 'gry'], CHAR_SVG.lesson, `이번 달 ${mc}건`, `⭐ ${cache.journals.filter(j => j.star).length}`)}
-    ${card('data', '⚙️', '설정 · 백업', S.bdays === null ? ['백업 전', 'amb'] : S.bdays > 7 ? [`${S.bdays}일 지남`, 'red'] : g.url && g.auto ? ['자동 백업', 'grn'] : ['수동 백업', 'gry'], (S.bdays === null || S.bdays > 7) ? CHAR_SVG.bk_warn : CHAR_SVG.bk_ok, g.err ? '⚠ 업로드 실패' : '마지막 백업', S.bdays === null ? '없음' : S.bdays === 0 ? '오늘' : S.bdays + '일 전')}
+    ${card('log', '📝', '작업일보', S.written ? ['작성 완료', 'grn'] : ['작성 전', 'amb'], sceneHTML(S.written ? 'log_on' : 'log_off'), `오늘 · ${m}/${d}`, `누적 ${cache.logs.length}건`)}
+    ${card('prog', '📊', '공정률', !rows.length ? ['공종 등록 전', 'gry'] : S.rose ? [`오늘 ▲${(S.rise * 100).toFixed(1)}%p`, 'grn'] : ['오늘 변동 없음', 'gry'], sceneHTML(S.rose ? 'prog_on' : 'prog_off'), rows.length ? `계획 ${pct(o.plan)} · ${pd >= 0 ? '+' : ''}${pd.toFixed(1)}%p` : '공종마스터 등록 필요', rows.length ? `실행 ${pct(o.act)}` : '')}
+    ${card('draw', '📐', '도면', [`${cache.drawings.length}건`, 'gry'], sceneHTML('draw'), cache.drawings[cache.drawings.length - 1] ? esc(cache.drawings[cache.drawings.length - 1].title || cache.drawings[cache.drawings.length - 1].name || '최근 도면') : '도면 등록 전', '')}
+    ${card('man', '📘', '편람', !cache.hbs.length ? ['미등록', 'gry'] : S.newer ? [`새 개정 ${S.newer}`, 'red'] : ['최신', 'grn'], sceneHTML(S.newer ? 'hb_on' : 'hb_off'), `편람 ${cache.hbs.length}개`, S.hd === null ? '확인 안 함' : S.hd === 0 ? '오늘 확인' : `확인 ${S.hd}일 전`)}
+    ${card('journal', '📓', 'Lessons', [`${cache.journals.length}건`, 'gry'], sceneHTML('lesson'), `이번 달 ${mc}건`, `⭐ ${cache.journals.filter(j => j.star).length}`)}
+    ${card('data', '⚙️', '설정 · 백업', S.bdays === null ? ['백업 전', 'amb'] : S.bdays > 7 ? [`${S.bdays}일 지남`, 'red'] : g.url && g.auto ? ['자동 백업', 'grn'] : ['수동 백업', 'gry'], sceneHTML('backup', (S.bdays === null || S.bdays > 7) ? CHAR_SVG.bk_warn : CHAR_SVG.bk_ok), g.err ? '⚠ 업로드 실패' : '마지막 백업', S.bdays === null ? '없음' : S.bdays === 0 ? '오늘' : S.bdays + '일 전')}
   </div>
   ${recent ? `<div class="sec-h">최근 작업일보<button data-golist="1">전체 보기 ›</button></div><div class="card" style="padding:4px 14px">${recent}</div>` : ''}
   ${lesson ? `<div class="sec-h">최근 Lessons</div><div class="card">💡 ${esc(lesson.slice(0, 120))}</div>` : ''}`;
@@ -1392,15 +1401,16 @@ function homeHTML() {
 /* 설정: 캐릭터 그림 바꾸기 */
 function charSlotsHTML() {
   let last = '';
-  return `<h2>🖼 캐릭터 그림</h2><div class="card"><small class="hint">작업일보·공정률·편람 카드의 그림을 상황별로 바꿀 수 있어요. 비워 두면 기본 캐릭터(신호돌이·뚜벅이)가 나와요. 배경이 투명한 PNG가 가장 자연스러워요.</small>
-    ${CHAR_SLOTS.map(sl => { const h = sl.card !== last ? `<div style="font-weight:800;margin:14px 0 2px">${sl.card}</div>` : ''; last = sl.card; return h + `<div class="cslot"><div class="scene">${charHTML(sl.k)}</div><div><div class="cs-n">${sl.st}</div><small class="hint">${charUrl[sl.k] ? '내 사진 사용 중' : '기본 캐릭터'}</small>
-      <div class="btns"><label class="btn ghost sm">📷 사진 선택<input type="file" accept="image/*" data-cimg="${sl.k}" style="display:none"></label>${charUrl[sl.k] ? `<button class="btn danger sm" data-cdel="${sl.k}">기본으로</button>` : ''}</div></div></div>`; }).join('')}</div>`;
+  return `<h2>🖼 캐릭터 그림</h2><div class="card"><small class="hint">작업일보·공정률·편람 카드의 그림을 상황별로 바꿀 수 있어요. 직접 넣은 사진이 없으면 기본 그림이 나와요. 가로로 긴(16:9) 그림이 카드에 꽉 차게 들어가요.</small>
+    ${CHAR_SLOTS.map(sl => { const h = sl.card !== last ? `<div style="font-weight:800;margin:14px 0 2px">${sl.card}</div>` : ''; last = sl.card; return h + `<div class="cslot">${sceneHTML(sl.k)}<div><div class="cs-n">${sl.st}</div><small class="hint">${charUrl[sl.k] ? '내 사진 사용 중' : '기본 그림'}</small>
+      <div class="btns"><label class="btn ghost sm">📷 사진 선택<input type="file" accept="image/*" data-cimg="${sl.k}" style="display:none"></label>${charUrl[sl.k] ? `<button class="btn danger sm" data-cdel="${sl.k}">기본 그림으로</button>` : ''}</div></div></div>`; }).join('')}</div>`;
 }
-function shrinkImg(file, max = 512) {
+function shrinkImg(file, max = 1024) {
   return new Promise((res, rej) => {
     const u = URL.createObjectURL(file), im = new Image();
     im.onload = () => { const r = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
-      const png = /png|webp|gif/i.test(file.type); c.toBlob(b => b ? res(b) : rej(new Error('변환 실패')), png ? 'image/png' : 'image/jpeg', .88); };
+      let png = false; if (/png|webp|gif/i.test(file.type)) { try { const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < px.length; i += 16) if (px[i] < 250) { png = true; break; } } catch (e) { png = true; } }
+      c.toBlob(b => b ? res(b) : rej(new Error('변환 실패')), png ? 'image/png' : 'image/jpeg', .85); };
     im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('그림을 열 수 없어요')); };
     im.src = u;
   });
@@ -1411,7 +1421,7 @@ function bindCharSlots() {
     try { const b = await shrinkImg(f); await dbPut('meta', { k: 'img-' + inp.dataset.cimg, blob: b, updatedAt: Date.now() }); await loadCharImgs(); toast('그림을 바꿨어요 ✔'); render(); }
     catch (er) { toast('그림 저장 실패: ' + er.message); }
   });
-  document.querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => { await dbDel('meta', 'img-' + b.dataset.cdel); await loadCharImgs(); toast('기본 캐릭터로 돌렸어요'); render(); });
+  document.querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => { await dbDel('meta', 'img-' + b.dataset.cdel); await loadCharImgs(); toast('기본 그림으로 돌렸어요'); render(); });
 }
 function soonHTML() {
   const m = state.tab === 'draw' ? ['📐 도면', '3단계', '도면 PDF·이미지 등록, 확대·이동, 펜·형광펜·메모 마킹, 개정 관리'] : ['📘 편람', '4단계', '철도신호편람 PDF 저장·검색, 개정사항 정리, 주 1회 개정 확인 알림'];
@@ -2068,7 +2078,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '1.6 (2026-12-03)';
+const APP_VER = '1.7 (2026-12-03)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
