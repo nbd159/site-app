@@ -2088,7 +2088,9 @@ function bindDraw(on) {
 window.addEventListener('resize', () => { if (dv && dv.bw) { const z = dv.z; dv.z = 1; vFitCenter(); dv.z = z; vApply(); vRender(); } });
 
 /* ---------- 편람 (저장 · 검색 · 개정 관리) ---------- */
-const HB_SITE = 'https://www.kric.go.kr/jsp/board/portal/sub02/bui/railBuildList.jsp?q_type=KR003&q_bulid=1009';
+const HB_SITE = 'https://www.kr.or.kr/boardCnts/list.do?boardID=1000009&srch1NM=col1_Cnts&srch2NM=col2_Cnts&srch1=130&srch2=13005&searchType=S&searchStr=';
+/* 국가철도공단 게시판 형식: 「KR S-06010 연동장치 일반사항(Rev.10) 개정 … 2026-10-22」 */
+const HB_RE2 = /(KR\s*[A-Z]\s*-\s*\d{5})\s*([^\n\t]*?)\s*\(\s*rev\.?\s*(\d+)\s*\)/ig;
 const HB_RE = /(KR\s*[A-Z]\s*-\s*\d{5})\s*([^\n]*?)\s*\((\d{6})\s*,\s*rev\.?\s*(\d+)\s*\)/ig;
 const normNo = s => s.replace(/[\s_]/g, '').toUpperCase().replace(/^KR([A-Z])/, 'KR $1');
 const yymmdd = s => `20${s.slice(0, 2)}-${s.slice(2, 4)}-${s.slice(4, 6)}`;
@@ -2271,7 +2273,7 @@ async function hbSearch() {
 function hbCheckHTML() {
   const d = hbDays(), r = state.hbChk;
   return `<div class="card"><p style="margin-top:0">마지막 개정 확인: <b>${hbChecked ? new Date(hbChecked).toLocaleDateString('ko-KR') + ` (${d}일 전)` : '아직 없음'}</b></p>
-    <b>① 인터넷 되는 곳에서 목록 열기</b><div class="btns"><a class="btn ghost" href="${HB_SITE}" target="_blank" rel="noopener">🌐 철도건설기준(신호) 목록 열기</a><button class="btn ghost" id="hbc-auto">⚡ 자동으로 확인해 보기</button></div>
+    <b>① 인터넷 되는 곳에서 목록 열기</b><div class="btns"><a class="btn ghost" href="${HB_SITE}" target="_blank" rel="noopener">🌐 국가철도공단 설계지침·편람(신호) 목록 열기</a><button class="btn ghost" id="hbc-auto">⚡ 자동으로 확인해 보기</button></div>
     <small class="hint">자동 확인은 사이트 보안 설정 때문에 안 될 수 있어요. 안 되면 ②로 해 주세요.</small>
     <div style="height:14px"></div><b>② 목록 화면 글자를 전부 복사해서 붙여넣기</b>
     <small class="hint" style="display:block">목록 페이지에서 길게 눌러 「전체 선택 → 복사」 한 뒤 아래에 붙여넣으세요. 1페이지(최신순)만 붙여넣어도 돼요.</small>
@@ -2281,7 +2283,11 @@ function hbCheckHTML() {
 }
 function hbCompare(text) {
   const found = {}; let m; HB_RE.lastIndex = 0;
-  while ((m = HB_RE.exec(text))) { const no = normNo(m[1]), it = { no, title: m[2].trim(), date: yymmdd(m[3]), rev: m[4] }; if (!found[no] || +it.rev > +found[no].rev) found[no] = it; }
+  const add = it => { if (!found[it.no] || +it.rev > +found[it.no].rev) found[it.no] = it; };
+  while ((m = HB_RE.exec(text))) add({ no: normNo(m[1]), title: m[2].trim(), date: yymmdd(m[3]), rev: m[4] });
+  HB_RE2.lastIndex = 0;
+  while ((m = HB_RE2.exec(text))) { const d = text.slice(HB_RE2.lastIndex, HB_RE2.lastIndex + 120).match(/(\d{4})[-.](\d{2})[-.](\d{2})/);
+    add({ no: normNo(m[1]), title: m[2].replace(/^[\s"“]+|[\s"”]+$/g, '').trim(), date: d ? `${d[1]}-${d[2]}-${d[3]}` : '', rev: m[3] }); }
   const newer = [], missing = [], same = [];
   for (const it of Object.values(found)) {
     const h = cache.hbs.find(x => x.no === it.no);
@@ -2290,7 +2296,7 @@ function hbCompare(text) {
   return { total: Object.keys(found).length, newer, missing, same };
 }
 function hbCmpHTML(r) {
-  if (!r.total) return `<div class="card"><small class="hint">붙여넣은 글에서 「KR S-00000 제목 (YYMMDD, Rev.N)」 형식을 찾지 못했어요. 목록 페이지 전체를 복사했는지 확인해 주세요.</small></div>`;
+  if (!r.total) return `<div class="card"><small class="hint">붙여넣은 글에서 「KR S-00000 제목(Rev.N)」 형식을 찾지 못했어요. 목록 페이지 전체를 복사했는지 확인해 주세요.</small></div>`;
   return `<h3>비교 결과 (목록에서 ${r.total}개 문서 인식)</h3>
   <div class="card"><b style="color:var(--bad)">🆕 새 개정이 나온 편람 ${r.newer.length}개</b>${r.newer.map(({ it, h }) => `<div class="kv" style="color:var(--tx)"><span>${esc(it.no)} ${esc(it.title)}</span><span>보유 Rev.${esc(h.rev)} → <b>Rev.${esc(it.rev)}</b> (${esc(it.date)})</span></div>`).join('') || '<div class="kv">없음 👍</div>'}
   ${r.newer.length ? '<small class="hint">사이트에서 새 PDF를 내려받아 「📘 편람 → 편람 PDF 불러오기」로 넣으면 자동으로 교체되고 이력이 남아요.</small>' : ''}</div>
@@ -2411,7 +2417,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '2.2 (2026-12-04)';
+const APP_VER = '2.2.1 (2026-12-04)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
