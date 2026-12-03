@@ -1512,7 +1512,7 @@ const dlt = d => Math.abs(d) < 5e-5 ? '<b class="eq">변동 없음</b>' : `<b cl
 function tradeRate(t, ci, cs) { const q = num(t.qty), wi = num(t.wIn), ws = num(t.wSet), w = wi + ws; const ri = q ? Math.min(1, ci / q) : 0, rs = q ? Math.min(1, cs / q) : 0; return w ? (ri * wi + rs * ws) / w : 0; }
 function tradeHistory(tid) {
   const t = cache.trades.find(x => x.id === tid); if (!t) return;
-  const cut = state.cut || today(), u = esc(t.unit || '');
+  const cut = state.cut || today(), u = t.unit ? `(${esc(t.unit)})` : '';
   const logs = cache.logs.filter(l => l.date <= cut && (l.results || []).some(x => x.tradeId === tid)).slice().sort((a, b) => a.date.localeCompare(b.date) || (a.updatedAt || 0) - (b.updatedAt || 0));
   let ci = num(t.prevIn), cs = num(t.prevSet), prev = tradeRate(t, ci, cs);
   const rows = logs.map(l => { let di = 0, ds = 0; for (const x of l.results) if (x.tradeId === tid) { di += num(x.inQty); ds += num(x.setQty); }
@@ -1555,7 +1555,7 @@ function progHTML() {
   const cards = list.map(r => { const hasPlan = r.t.plan !== '' && r.t.plan != null, d = r.rate - r.plan;
     const nLog = cache.logs.filter(l => l.date <= cut && (l.results || []).some(x => x.tradeId === r.t.id)).length;
     return `<div class="tcard" data-tid="${esc(r.t.id)}" role="button" tabindex="0"><div class="tt"><b>${esc(r.t.name)}</b><em>${pct(r.rate)}</em></div><div class="tbar"><i style="width:${Math.min(100, r.rate * 100).toFixed(1)}%"></i>${hasPlan ? `<u style="left:calc(${Math.min(100, r.plan * 100).toFixed(1)}% - 1px)"></u>` : ''}</div>
-      <div class="tm"><span>반입 ${fmtN(r.cin)}/${fmtN(r.t.qty)} · 설치 ${fmtN(r.cset)}/${fmtN(r.t.qty)} ${esc(r.t.unit || '')}</span>${hasPlan ? `<b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}%p</b>` : ''}</div>
+      <div class="tm"><span>반입 ${fmtN(r.cin)}/${fmtN(r.t.qty)} · 설치 ${fmtN(r.cset)}/${fmtN(r.t.qty)}${r.t.unit ? ` (${esc(r.t.unit)})` : ''}</span>${hasPlan ? `<b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}%p</b>` : ''}</div>
       <div class="tm"><span>${r.last ? '최근 실적 ' + fmtDate(r.last) : '실적 없음'}${hasPlan ? ` · 계획 ${pct(r.plan)}` : ''}</span><b style="color:var(--pri)">${nLog ? `일보 ${nLog}건 ›` : ''}</b></div></div>`; }).join('');
   return head + hero + `<div class="sec-h">공종별 실행률 <small class="hint" style="font-weight:400">${toks.length ? `검색 ${list.length}개 / 전체 ${rows.length}개` : `${rows.length}개`}</small><span style="font-weight:400;font-size:13px">${rows.some(r => r.t.plan !== '' && r.t.plan != null) ? '흰 선 = 계획' : ''}</span></div>${tools}<div class="tcards">${cards || '<div class="card"><small class="hint">검색에 맞는 공종이 없어요.</small></div>'}</div>
   <div style="height:10px"></div><small class="hint">실행공종률 = (반입률×반입가중치 + 설치률×설치가중치) ÷ (반입가중치+설치가중치). 전체 공정률 = 공종별 실행률의 전체가중치 가중평균이에요.${Math.abs(o.w - 100) > 0.01 ? ` 가중치 합계 ${fmtN(o.w)}% → 비율로 환산.` : ''} 이번 주는 일요일에 마감, 이번 달은 말일에 마감해서 비교해요.</small>`;
@@ -2217,7 +2217,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '1.9.1 (2026-12-03)';
+const APP_VER = '1.9.2 (2026-12-03)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
