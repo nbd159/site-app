@@ -471,7 +471,7 @@ async function startLog(id) {
       if (ph) photos.push({ id: ph.id, blob: ph.blob, caption: ph.caption || '', kind: ph.kind || '', url: URL.createObjectURL(ph.blob) });
     }
   } else {
-    log = { id: uid(), date: today(), weather: '', crew: '', section: '', progress: '', results: cache.trades.length ? [{ tradeId: '', inQty: '', setQty: '' }] : [], drawing: '', drawingNote: '', special: '', photoIds: [] };
+    log = { id: uid(), date: today(), mgr: '', crew: '', eqF: '', eqE: '', eqEtc: '', section: '', progress: '', results: cache.trades.length ? [{ tradeId: '', inQty: '', setQty: '' }] : [], drawing: '', drawingNote: '', special: '', photoIds: [] };
   }
   let restored = false, removed = [];
   form = { log, isNew: !id, photos, removed, restored };
@@ -484,7 +484,7 @@ function collectLog() {
   const l = form.log, g = id => { const e = $('#' + id); return e ? e.value.trim() : ''; };
   if (!$('#f-date')) return;
   l.date = $('#f-date').value || l.date;
-  l.weather = g('f-weather'); l.crew = g('f-crew'); l.section = g('f-section');
+  l.mgr = g('f-mgr'); l.crew = g('f-crew'); l.eqF = g('f-eqf'); l.eqE = g('f-eqe'); l.eqEtc = g('f-eqetc'); l.section = g('f-section');
   l.progress = g('f-progress'); l.special = g('f-special'); l.important = !!($('#f-imp') || {}).checked;
   l.results = [...document.querySelectorAll('.rcard')].map(r => ({ tradeId: r.querySelector('.r-trade').value, inQty: r.querySelector('.r-in').value, setQty: r.querySelector('.r-set').value }));
   ckCollect();
@@ -792,7 +792,7 @@ function ckSummaryText(l, onlyNg) {
 }
 
 const LSTEPS = [
-  { t: '기본 정보', g: '날짜·날씨·인원·구간과 작업내용을 적어요', s: '구간은 STA로 적어 두면 나중에 찾기 쉬워요' },
+  { t: '기본 정보', g: '날짜·인원·장비·구간과 작업내용을 적어요', s: '구간은 STA로 적어 두면 나중에 찾기 쉬워요' },
   { t: '실적 입력', g: '오늘 한 공종의 수량을 넣어 주세요', s: '− / + 로 1씩 바꿀 수 있어요. 없으면 「다음」으로 건너뛰어도 돼요' },
   { t: '체크·사진', g: '설치한 시설물을 체크하고 사진을 남겨요', s: '해당 없으면 건너뛰어도 돼요' },
   { t: '확인·저장', g: '특이사항을 적고 저장하면 끝!', s: '저장하면 홈 그림이 「작성 완료」로 바뀌어요' }];
@@ -804,9 +804,12 @@ function lguideHTML() {
   const n = state.lstep || 1, x = LSTEPS[n - 1], src = charSrc(form.isNew ? 'log_off' : 'log_on');
   return `<div class="lguide">${src ? `<img src="${src}" alt="">` : ''}<div class="bub"><small>${n}단계 · ${x.t}</small><b>${x.g}</b><span>${x.s}</span></div></div>`;
 }
+const crewText = l => [+l.mgr ? `관리자 ${+l.mgr}` : '', +l.crew ? `근로자 ${+l.crew}` : ''].filter(Boolean).join(' · ') + (+l.mgr || +l.crew ? '명' : '');
+const eqText = l => [+l.eqF ? `지게차 ${+l.eqF}대` : '', +l.eqE ? `굴착기 ${+l.eqE}대` : '', (l.eqEtc || '').trim()].filter(Boolean).join(' · ');
 function lsumHTML() {
   const l = form.log, res = (l.results || []).filter(r => r.tradeId), cc = ckCounts(l);
-  return `<dl class="lsum"><dt>날짜</dt><dd>${l.date ? fmtDate(l.date) : '-'} ${esc(l.weather || '')}${l.crew ? ` · ${esc(l.crew)}명` : ''}${l.section ? ` · ${esc(l.section)}` : ''}</dd>
+  return `<dl class="lsum"><dt>날짜</dt><dd>${l.date ? fmtDate(l.date) : '-'}${l.section ? ` · ${esc(l.section)}` : ''}</dd>
+    <dt>인원·장비</dt><dd>${[crewText(l), eqText(l)].filter(Boolean).join(' · ') || '<span class="hint">없음</span>'}</dd>
     <dt>작업내용</dt><dd>${esc((l.progress || '').slice(0, 80)) || '<span class="hint">비어 있음</span>'}</dd>
     <dt>실적</dt><dd>${res.length ? res.map(r => `${esc(tradeName(r.tradeId))} <small class="hint">반입 ${fmtN(r.inQty)} · 설치 ${fmtN(r.setQty)}</small>`).join('<br>') : '<span class="hint">없음</span>'}</dd>
     <dt>체크리스트</dt><dd>${cc.ok || cc.ng ? `✔ ${cc.ok}${cc.ng ? ` · <b style="color:var(--bad)">✖ ${cc.ng}</b>` : ''}` : '<span class="hint">없음</span>'}</dd>
@@ -839,9 +842,14 @@ function logFormHTML() {
   ${sec(1, `<div class="card">
     <label>날짜</label><input id="f-date" type="date" value="${esc(l.date)}">
     <div class="row">
-      <div><label>날씨</label><select id="f-weather">${WEATHER.map(w => `<option ${l.weather === w ? 'selected' : ''}>${w}</option>`).join('')}</select></div>
-      <div><label>투입인원(명)</label><input id="f-crew" type="number" inputmode="numeric" value="${esc(l.crew)}"></div>
+      <div><label>👷 관리자(명)</label><input id="f-mgr" type="number" inputmode="numeric" min="0" value="${esc(l.mgr || '')}"></div>
+      <div><label>👷 근로자(명)</label><input id="f-crew" type="number" inputmode="numeric" min="0" value="${esc(l.crew)}"></div>
       <div><label>구간 / STA</label><input id="f-section" type="text" placeholder="예: 1+250~1+270" value="${esc(l.section)}"></div>
+    </div>
+    <div class="row">
+      <div><label>🚜 지게차(대)</label><input id="f-eqf" type="number" inputmode="numeric" min="0" value="${esc(l.eqF || '')}"></div>
+      <div><label>🚜 굴착기(대)</label><input id="f-eqe" type="number" inputmode="numeric" min="0" value="${esc(l.eqE || '')}"></div>
+      <div><label>🚜 기타 장비</label><input id="f-eqetc" type="text" placeholder="예: 크레인 1, 고소작업차 1" value="${esc(l.eqEtc || '')}"></div>
     </div>
     <label>작업내용</label><textarea id="f-progress" placeholder="예: 신호케이블 포설, 전철주 기초 타설">${esc(l.progress)}</textarea></div>`)}
   ${sec(2, `<div class="card"><label style="margin-top:0">실적상세 (오늘 반입·설치 수량)</label><div id="res">${resRowsHTML()}</div></div>`)}
@@ -890,7 +898,7 @@ async function deleteLog() {
 /* ---------- 일보 목록 ---------- */
 function listHTML() {
   const q = state.q.toLowerCase(), toks = q.split(/\s+/).filter(Boolean);
-  const rows = cache.logs.filter(l => (!state.impOnly || l.important) && (!state.lFrom || l.date >= state.lFrom) && (!state.lTo || l.date <= state.lTo) && (!toks.length || (h => toks.every(k => h.includes(k)))([l.date, l.trade, l.section, l.progress, l.drawingNote, l.special, (l.results || []).map(r => tradeName(r.tradeId)).join(' '), ckSummaryText(l)].join(' ').toLowerCase())));
+  const rows = cache.logs.filter(l => (!state.impOnly || l.important) && (!state.lFrom || l.date >= state.lFrom) && (!state.lTo || l.date <= state.lTo) && (!toks.length || (h => toks.every(k => h.includes(k)))([l.date, l.trade, l.section, l.eqEtc, l.progress, l.drawingNote, l.special, (l.results || []).map(r => tradeName(r.tradeId)).join(' '), ckSummaryText(l)].join(' ').toLowerCase())));
   const nImp = cache.logs.filter(l => l.important).length;
   return `<h2>일보 목록 <small class="hint">(${rows.length}건)</small></h2>
   <input id="q" type="search" placeholder="공종, 구간, 특이사항, 체크리스트 메모 검색" value="${esc(state.q)}" style="margin-bottom:10px"><div id="live">
@@ -907,7 +915,7 @@ function listHTML() {
     <div class="t">${l.important ? '⭐ ' : ''}${fmtDate(l.date)} <small class="hint">${esc(l.date.slice(0, 4))}</small> · ${esc(names)} ${l.section ? '· ' + esc(l.section) : ''}</div>
     ${l.progress ? `<div class="m">${esc(l.progress.slice(0, 80))}</div>` : ''}
     ${l.special ? `<div class="m" style="color:var(--tx)">📌 ${esc(l.special.slice(0, 120))}</div>` : ''}
-    <div style="margin-top:6px">${l.crew ? `<span class="tag">👷 ${esc(l.crew)}명</span>` : ''}${ok || ng ? `<span class="tag ${ng ? 'bad' : 'ok'}">체크 ✔${ok}${ng ? ' ✖' + ng : ''}</span>` : ''}${ng ? `<div class="m" style="color:var(--bad)">✖ ${esc(ckSummaryText(l, true).slice(0, 120))}</div>` : ''}${l.drawing === 'diff' ? '<span class="tag bad">도면 차이</span>' : ''}${(l.photoIds || []).length ? `<span class="tag">📷 ${l.photoIds.length}</span>` : ''}${l.archived ? `<span class="tag">📦 사진 ${l.archived}장 백업됨</span>` : ''}</div>
+    <div style="margin-top:6px">${crewText(l) ? `<span class="tag">👷 ${esc(crewText(l))}</span>` : ''}${eqText(l) ? `<span class="tag">🚜 ${esc(eqText(l))}</span>` : ''}${ok || ng ? `<span class="tag ${ng ? 'bad' : 'ok'}">체크 ✔${ok}${ng ? ' ✖' + ng : ''}</span>` : ''}${ng ? `<div class="m" style="color:var(--bad)">✖ ${esc(ckSummaryText(l, true).slice(0, 120))}</div>` : ''}${l.drawing === 'diff' ? '<span class="tag bad">도면 차이</span>' : ''}${(l.photoIds || []).length ? `<span class="tag">📷 ${l.photoIds.length}</span>` : ''}${l.archived ? `<span class="tag">📦 사진 ${l.archived}장 백업됨</span>` : ''}</div>
   </div>`; }).join('') || '<div class="card"><small class="hint">해당하는 일보가 없어요.</small></div>'}</div>`;
 }
 function logTabHTML() {
@@ -1376,13 +1384,13 @@ async function importJSON(file) {
 }
 function logFiltered() {
   const q = (state.q || '').toLowerCase(), toks = q.split(/\s+/).filter(Boolean);
-  return cache.logs.filter(l => (!state.impOnly || l.important) && (!state.lFrom || l.date >= state.lFrom) && (!state.lTo || l.date <= state.lTo) && (!toks.length || (h => toks.every(k => h.includes(k)))([l.date, l.trade, l.section, l.progress, l.drawingNote, l.special, (l.results || []).map(r => tradeName(r.tradeId)).join(' '), ckSummaryText(l)].join(' ').toLowerCase())));
+  return cache.logs.filter(l => (!state.impOnly || l.important) && (!state.lFrom || l.date >= state.lFrom) && (!state.lTo || l.date <= state.lTo) && (!toks.length || (h => toks.every(k => h.includes(k)))([l.date, l.trade, l.section, l.eqEtc, l.progress, l.drawingNote, l.special, (l.results || []).map(r => tradeName(r.tradeId)).join(' '), ckSummaryText(l)].join(' ').toLowerCase())));
 }
 function exportLogCSV(filtered) {
-  const rows = [['날짜', '중요', '날씨', '투입인원', '구간', '상세ID', '공종', '단위', '오늘 반입', '오늘 설치', '작업내용', '특이사항', '체크리스트(미흡)', '체크리스트(전체)', '사진수']];
+  const rows = [['날짜', '중요', '관리자', '근로자', '지게차', '굴착기', '기타장비', '구간', '상세ID', '공종', '단위', '오늘 반입', '오늘 설치', '작업내용', '특이사항', '체크리스트(미흡)', '체크리스트(전체)', '사진수']];
   const src = filtered === true ? logFiltered() : cache.logs;
   for (const l of src.slice().reverse()) {
-    const base = [l.date, l.important ? '★' : '', l.weather, l.crew, l.section];
+    const base = [l.date, l.important ? '★' : '', l.mgr || '', l.crew || '', l.eqF || '', l.eqE || '', l.eqEtc || '', l.section];
     const tail = [l.progress, l.special, ckSummaryText(l, true), ckSummaryText(l), (l.photoIds || []).length + (l.archived || 0)];
     if ((l.results || []).length) l.results.forEach(r => { const t = cache.trades.find(x => x.id === r.tradeId) || {}; rows.push([...base, t.code || '', tradeName(r.tradeId), t.unit || '', r.inQty, r.setQty, ...tail]); });
     else rows.push([...base, '', l.trade || '', '', '', '', ...tail]);
@@ -1717,14 +1725,14 @@ function tradesTemplate() {
   dl('공종마스터_양식.csv', csvBlob([['상세ID', '공종명', '단위', '계약수량', '전체가중치(%)', '반입가중치(%)', '설치가중치(%)', '기존반입누계', '기존설치누계', '계획공종률(%)'], ['예) 전기신호_1', '예) 신호케이블', 'm', 1000, 60, 40, 60, 0, 0, 50]]));
 }
 let draftT = null;
-const logSig = () => { const c = JSON.parse(JSON.stringify(form.log)); ckClean(c); delete c.ckI_; const t = v => String(v ?? '').trim(); return JSON.stringify([t(c.date), t(c.weather), t(c.crew), t(c.section), t(c.progress), t(c.special), !!c.important, (c.results || []).filter(r => r.tradeId || t(r.inQty) || t(r.setQty)).map(r => [t(r.tradeId), t(r.inQty), t(r.setQty)]), c.ckI || [], form.photos.map(p => p.id + (p.caption || '') + (p.kind || ''))]); };
+const logSig = () => { const c = JSON.parse(JSON.stringify(form.log)); ckClean(c); delete c.ckI_; const t = v => String(v ?? '').trim(); return JSON.stringify([t(c.date), t(c.mgr), t(c.crew), t(c.eqF), t(c.eqE), t(c.eqEtc), t(c.section), t(c.progress), t(c.special), !!c.important, (c.results || []).filter(r => r.tradeId || t(r.inQty) || t(r.setQty)).map(r => [t(r.tradeId), t(r.inQty), t(r.setQty)]), c.ckI || [], form.photos.map(p => p.id + (p.caption || '') + (p.kind || ''))]); };
 const draftKey = () => form.isNew ? 'draft' : 'draft-' + form.log.id;
 async function saveDraft() {
   return; /* 1.9: 임시저장 사용 안 함 (나갈 때 저장 여부를 물어봄) */
   if (!db || !form) return;
   const l = form.log;
   if (!form.isNew) { try { if (logSig() === form.orig && !form.removed.length) { await dbDel('meta', draftKey()); return; } await dbPut('meta', { k: draftKey(), log: l, removed: form.removed, photos: form.photos.map(p => ({ id: p.id, blob: p.blob, caption: p.caption, kind: p.kind })) }); form.dirty = true; } catch (e) { } return; }
-  const empty = !l.progress && !l.special && !l.drawingNote && !l.crew && !l.section && !(l.results || []).some(r => r.tradeId || r.inQty || r.setQty) && !form.photos.length && !(l.ckI || []).some(x => Object.keys(x.ck || {}).length) && !l.important;
+  const empty = !l.progress && !l.special && !l.drawingNote && !l.crew && !l.mgr && !l.eqF && !l.eqE && !l.eqEtc && !l.section && !(l.results || []).some(r => r.tradeId || r.inQty || r.setQty) && !form.photos.length && !(l.ckI || []).some(x => Object.keys(x.ck || {}).length) && !l.important;
   try {
     if (empty) await dbDel('meta', 'draft');
     else await dbPut('meta', { k: 'draft', log: l, photos: form.photos.map(p => ({ id: p.id, blob: p.blob, caption: p.caption, kind: p.kind })) });
@@ -2513,7 +2521,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '2.3 (2026-12-04)';
+const APP_VER = '2.4 (2026-12-04)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
