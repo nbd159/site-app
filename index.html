@@ -884,7 +884,7 @@ function listHTML() {
   const rows = cache.logs.filter(l => (!state.impOnly || l.important) && (!state.lFrom || l.date >= state.lFrom) && (!state.lTo || l.date <= state.lTo) && (!toks.length || (h => toks.every(k => h.includes(k)))([l.date, l.trade, l.section, l.progress, l.drawingNote, l.special, (l.results || []).map(r => tradeName(r.tradeId)).join(' '), ckSummaryText(l)].join(' ').toLowerCase())));
   const nImp = cache.logs.filter(l => l.important).length;
   return `<h2>일보 목록 <small class="hint">(${rows.length}건)</small></h2>
-  <input id="q" type="search" placeholder="공종, 구간, 특이사항, 체크리스트 메모 검색" value="${esc(state.q)}" style="margin-bottom:10px">
+  <input id="q" type="search" placeholder="공종, 구간, 특이사항, 체크리스트 메모 검색" value="${esc(state.q)}" style="margin-bottom:10px"><div id="live">
   <div class="row" style="margin-bottom:12px;align-items:flex-end">
     <div><label style="margin-top:0">시작일</label><input id="l-from" type="date" value="${esc(state.lFrom || '')}"></div>
     <div><label style="margin-top:0">종료일</label><input id="l-to" type="date" value="${esc(state.lTo || '')}"></div>
@@ -899,7 +899,7 @@ function listHTML() {
     ${l.progress ? `<div class="m">${esc(l.progress.slice(0, 80))}</div>` : ''}
     ${l.special ? `<div class="m" style="color:var(--tx)">📌 ${esc(l.special.slice(0, 120))}</div>` : ''}
     <div style="margin-top:6px">${l.crew ? `<span class="tag">👷 ${esc(l.crew)}명</span>` : ''}${ok || ng ? `<span class="tag ${ng ? 'bad' : 'ok'}">체크 ✔${ok}${ng ? ' ✖' + ng : ''}</span>` : ''}${ng ? `<div class="m" style="color:var(--bad)">✖ ${esc(ckSummaryText(l, true).slice(0, 120))}</div>` : ''}${l.drawing === 'diff' ? '<span class="tag bad">도면 차이</span>' : ''}${(l.photoIds || []).length ? `<span class="tag">📷 ${l.photoIds.length}</span>` : ''}${l.archived ? `<span class="tag">📦 사진 ${l.archived}장 백업됨</span>` : ''}</div>
-  </div>`; }).join('') || '<div class="card"><small class="hint">해당하는 일보가 없어요.</small></div>'}`;
+  </div>`; }).join('') || '<div class="card"><small class="hint">해당하는 일보가 없어요.</small></div>'}</div>`;
 }
 function logTabHTML() {
   return `<div class="seg" style="margin-bottom:12px"><button data-sub="input" class="${state.sub === 'input' ? 'on pri' : ''}">입력</button><button data-sub="list" class="${state.sub === 'list' ? 'on pri' : ''}">목록 (${cache.logs.length})</button></div>` + (state.sub === 'list' ? listHTML() : logFormHTML());
@@ -944,7 +944,7 @@ const DEF_STAR = [
   { k: 'learn', l: '⑥ 배운 점', h: '깨달은 점, 입사 후 업무에 적용할 점' }
 ];
 const COMPS = ['직무 경험', '문제해결', '협업·소통', '실수와 극복', '성실·책임', '안전의식', '기타'];
-const LL_TABS = [['write', '✏️ 기록'], ['list', '목록'], ['cal', '달력'], ['review', '월간 회고'], ['star', '⭐ 경험정리표'], ['spec', '스펙이력']];
+const LL_TABS = [['write', '✏️ 오늘 기록'], ['list', '목록'], ['star', '⭐ 경험정리 STAR'], ['spec', '스펙이력']];
 let starTpl = DEF_STAR.map(f => Object.assign({}, f));
 let sform = null, spform = null, tplDraft = null;
 const ym = d => d.slice(0, 7);
@@ -959,25 +959,26 @@ function journalHTML() {
   const wkSet = new Set(js.map(j => j.date && monOf(j.date))); let w = monOf(t), streak = 0; if (!wkSet.has(w)) w = addDays(w, -7); while (wkSet.has(w)) { streak++; w = addDays(w, -7); }
   const thisWk = wkSet.has(monOf(t)), stars = js.filter(j => j.star).length;
   const ban = pageBanner('lesson', `이번 달 ${mc}건${streak > 1 ? ` · 연속 ${streak}주째 기록 중` : ''}`, '작은 실수도 적어 두면 같은 실수를 줄여요', `${thisWk ? '<span class="chip grn">이번 주 작성</span>' : '<span class="chip amb">이번 주 아직</span>'}<span class="chip amb">⭐ 자소서 재료 ${stars}</span>`);
-  const seg = ban + `<div class="ltabs">${LL_TABS.map(([k, l]) => `<button data-ll="${k}" class="${state.ll === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const inList = ['list', 'cal', 'review'].includes(state.ll);
+  const seg = ban + `<div class="ltabs">${LL_TABS.map(([k, l]) => `<button data-ll="${k}" class="${state.ll === k || (k === 'list' && inList) ? 'on' : ''}">${k === 'list' ? `목록 ${js.length}` : l}</button>`).join('')}</div>`
+    + (inList ? `<div class="fchips">${[['list', '📋 목록'], ['cal', '📅 달력'], ['review', '🗓 월간 회고']].map(([k, l]) => `<button data-ll="${k}" class="${state.ll === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : '');
   const body = { write: llWriteHTML, list: llListHTML, cal: llCalHTML, review: llReviewHTML, star: llStarHTML, spec: llSpecHTML, tpl: llTplHTML }[state.ll]();
   return seg + body;
 }
 function llWriteHTML() {
   const j = jform, isEdit = !!j.createdAt;
-  const ta = (id, lab, ph, v) => `<label>${lab}</label><textarea id="${id}" placeholder="${ph}">${esc(v)}</textarea>`;
-  return `<h2>${isEdit ? '기록 수정' : '오늘의 Lessons Learned'}</h2>
-  <div class="card">
-    <label>일자</label><input id="j-date" type="date" value="${esc(j.date)}">
-    ${ta('j-did', '진행업무', '오늘 맡아서 진행한 일 (예: 케이블트레이 반입 검수, 기성 서류 작성)', j.did)}
-    ${ta('j-lesson', '오늘의 배운점', '새로 알게 된 것, 다음에도 쓸 수 있는 한 줄 교훈', j.lesson)}
-    ${ta('j-growth', '잘한 점 · 성장한 점', '처음 해본 것, 예전보다 나아진 것, 칭찬받은 것 (선택)', j.growth)}
-    ${ta('j-mistake', '아쉬운점 · 실수', '없으면 비워도 돼요', j.mistake)}
-    <label>실수 분류</label><select id="j-tag"><option value="">선택 안 함</option>${TAGS.map(t => `<option ${j.tag === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    ${ta('j-next', '다음에는 이렇게 한다', '구체적인 행동 (예: 반입 전 규격표를 사진으로 먼저 받는다)', j.next)}
-    ${ta('j-resume', '자소서에 기록할 점', '자소서·면접에 쓸 만한 장면, 수치, 주변 반응', j.resume)}
-    <label class="chk"><input id="j-star" type="checkbox" ${j.star ? 'checked' : ''}> ⭐ 경험정리표로 정리할 경험</label>
-    <div class="btns"><button class="btn" id="j-save">저장</button>${isEdit ? `${j.star ? '<button class="btn ghost" id="j-tostar">⭐ 경험정리표로 옮기기</button>' : ''}<button class="btn ghost" id="j-new">새 기록</button><button class="btn danger" id="j-del">삭제</button>` : ''}</div>
+  const ta = (id, lab, ph, v, h = 64) => `<div><label>${lab}</label><textarea id="${id}" placeholder="${ph}" style="min-height:${h}px">${esc(v)}</textarea></div>`;
+  return `<div class="card">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="width:4px;height:18px;border-radius:2px;background:var(--acc)"></span><b style="font-size:17px;flex:1">${isEdit ? '기록 수정' : (j.date ? fmtDate(j.date) + ' 기록' : '오늘 기록')}</b></div>
+    <div class="row"><div><label>일자</label><input id="j-date" type="date" value="${esc(j.date)}"></div>
+      <div><label>실수 분류</label><select id="j-tag"><option value="">선택 안 함</option>${TAGS.map(t => `<option ${j.tag === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+    ${ta('j-did', '진행 업무', '오늘 맡아서 진행한 일 (예: 신호기 기초 타설 검측 대응)', j.did, 52)}
+    ${ta('j-lesson', '배운 점', '새로 알게 된 것, 다음에도 쓸 수 있는 한 줄 교훈', j.lesson, 84)}
+    <div class="row">${ta('j-growth', '잘한 점', '처음 해본 것, 나아진 것 (선택)', j.growth)}${ta('j-mistake', '아쉬운 점', '없으면 비워도 돼요', j.mistake)}</div>
+    ${ta('j-next', '다음에는', '구체적인 행동 (예: 반입 전 규격표를 사진으로 먼저 받는다)', j.next, 52)}
+    ${ta('j-resume', '자소서 메모 (선택)', '자소서·면접에 쓸 만한 장면, 수치, 주변 반응', j.resume, 52)}
+    <div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap"><label class="chk" style="margin:0;flex:1"><input id="j-star" type="checkbox" ${j.star ? 'checked' : ''}> ⭐ 자소서에 쓸 만한 경험이면 별표 (경험정리표로 정리)</label><button class="btn" id="j-save" style="min-width:180px">💾 저장</button></div>
+    ${isEdit ? `<div class="btns">${j.star ? '<button class="btn ghost" id="j-tostar">⭐ 경험정리표로 옮기기</button>' : ''}<button class="btn ghost" id="j-new">새 기록</button><button class="btn danger" id="j-del">삭제</button></div>` : ''}
   </div>
   ${tagStatsHTML(cache.journals.filter(x => x.date >= dayShift(-30)), '최근 30일 실수 분류 (반복되는 실수 찾기)')}`;
 }
@@ -999,12 +1000,12 @@ function llListHTML() {
   const q = (state.jq || '').toLowerCase();
   const list = cache.journals.filter(x => (!state.tagFilter || x.tag === state.tagFilter) && (!state.onlyStar || x.star) && (!q || [x.did, x.lesson, x.growth, x.mistake, x.next, x.resume].join(' ').toLowerCase().includes(q)));
   return `<h2>기록 목록 <small class="hint">(${list.length}건)</small></h2>
-  <input id="j-q" type="search" placeholder="내용 검색" value="${esc(state.jq || '')}" style="margin-bottom:10px">
+  <input id="j-q" type="search" placeholder="내용 검색" value="${esc(state.jq || '')}" style="margin-bottom:10px"><div id="live">
   <div class="row" style="margin-bottom:10px">
     <select id="j-filter"><option value="">전체 분류</option>${TAGS.map(t => `<option ${state.tagFilter === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
     <label class="chk" style="margin:0"><input id="j-onlystar" type="checkbox" ${state.onlyStar ? 'checked' : ''}> ⭐만 보기</label>
   </div>
-  ${list.map(jCard).join('') || '<div class="card"><small class="hint">해당하는 기록이 없어요.</small></div>'}`;
+  ${list.map(jCard).join('') || '<div class="card"><small class="hint">해당하는 기록이 없어요.</small></div>'}</div>`;
 }
 function llCalHTML() {
   const m = state.calM || ym(today()), [y, mo] = m.split('-').map(Number);
@@ -1126,7 +1127,7 @@ function bindJournal(on) {
   on('j-tostar', () => { collectJournal(); newStar(jform); render(); window.scrollTo(0, 0); });
   on('j-filter', e => { state.tagFilter = e.target.value; render(); }, 'change');
   on('j-onlystar', e => { state.onlyStar = e.target.checked; render(); }, 'change');
-  on('j-q', e => { state.jq = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#j-q'); q.focus(); q.setSelectionRange(pos, pos); }, 'input');
+  on('j-q', e => { state.jq = e.target.value; liveUpdate(); }, 'input');
   document.querySelectorAll('[data-jopen]').forEach(el => el.onclick = () => { jform = Object.assign({}, cache.journals.find(x => x.id === el.dataset.jopen)); state.ll = 'write'; render(); window.scrollTo(0, 0); });
   document.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => { state.calM = shiftYM(state.calM || ym(today()), +b.dataset.cm); state.calD = ''; render(); });
   document.querySelectorAll('[data-cd]').forEach(b => b.onclick = () => { state.calD = b.dataset.cd; render(); });
@@ -1617,7 +1618,7 @@ function progHTML() {
     return `<div class="tcard" data-tid="${esc(r.t.id)}" role="button" tabindex="0"><div class="tt"><b>${esc(r.t.name)}</b><em>${pct(r.rate)}</em></div><div class="tbar"><i style="width:${Math.min(100, r.rate * 100).toFixed(1)}%"></i>${hasPlan ? `<u style="left:calc(${Math.min(100, r.plan * 100).toFixed(1)}% - 1px)"></u>` : ''}</div>
       <div class="tm"><span>반입 ${fmtN(r.cin)}/${fmtN(r.t.qty)} · 설치 ${fmtN(r.cset)}/${fmtN(r.t.qty)}${r.t.unit ? ` (${esc(r.t.unit)})` : ''}</span>${hasPlan ? `<b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}%p</b>` : ''}</div>
       <div class="tm"><span>${r.last ? '최근 실적 ' + fmtDate(r.last) : '실적 없음'}${hasPlan ? ` · 계획 ${pct(r.plan)}` : ''}</span><b style="color:var(--pri)">${nLog ? `일보 ${nLog}건 ›` : ''}</b></div></div>`; }).join('');
-  return head + hero + `<div class="sec-h">공종별 실행률 <small class="hint" style="font-weight:400">${toks.length ? `검색 ${list.length}개 / 전체 ${rows.length}개` : `${rows.length}개`}</small><span style="font-weight:400;font-size:13px">${rows.some(r => r.t.plan !== '' && r.t.plan != null) ? '흰 선 = 계획' : ''}</span></div>${tools}<div class="tcards">${cards || '<div class="card"><small class="hint">검색에 맞는 공종이 없어요.</small></div>'}</div>
+  return head + hero + `<div class="sec-h">공종별 실행률 <small class="hint" style="font-weight:400">${toks.length ? `검색 ${list.length}개 / 전체 ${rows.length}개` : `${rows.length}개`}</small><span style="font-weight:400;font-size:13px">${rows.some(r => r.t.plan !== '' && r.t.plan != null) ? '흰 선 = 계획' : ''}</span></div>${tools}<div id="live"><div class="tcards">${cards || '<div class="card"><small class="hint">검색에 맞는 공종이 없어요.</small></div>'}</div></div>
   <div style="height:10px"></div><small class="hint">실행공종률 = (반입률×반입가중치 + 설치률×설치가중치) ÷ (반입가중치+설치가중치). 전체 공정률 = 공종별 실행률의 전체가중치 가중평균이에요.${Math.abs(o.w - 100) > 0.01 ? ` 가중치 합계 ${fmtN(o.w)}% → 비율로 환산.` : ''} 이번 주는 일요일에 마감, 이번 달은 말일에 마감해서 비교해요.</small>`;
 }
 function tradesHTML() {
@@ -1818,7 +1819,7 @@ function drawHTML() {
       <div class="dt"><b data-dopen="${d.id}">${esc(d.name || d.no || '(도면명 없음)')}</b>${c && c.rev ? `<span class="chip ${isNew ? 'amb' : 'gry'}">Rev.${esc(c.rev)}</span>` : ''}</div>
       <div class="dm"><span>${c ? `${c.pages || 1}쪽 · ${esc(c.date || '')}` : ''}${d.no ? ' · ' + esc(d.no) : ''}</span><button class="lnk" data-dedit="${d.id}">정보·개정</button></div></div>`; }).join('');
   setTimeout(drawThumbs, 50);
-  return ban + tools + chips + (cards ? `<div class="g3">${cards}</div>` : `<div class="card"><small class="hint">${all.length ? '해당하는 도면이 없어요.' : '아직 등록된 도면이 없어요. 「＋ 도면 추가」로 파일 앱(또는 사진)의 도면 PDF를 불러오세요. 여러 파일을 한 번에 고를 수 있어요.'}</small></div>`) + `<div style="height:10px"></div><small class="hint">도면 파일은 이 기기 안에만 저장돼요. 마킹은 원본과 따로 저장되어 원본은 바뀌지 않아요.</small>`;
+  return ban + tools + '<div id="live">' + chips + (cards ? `<div class="g3">${cards}</div>` : `<div class="card"><small class="hint">${all.length ? '해당하는 도면이 없어요.' : '아직 등록된 도면이 없어요. 「＋ 도면 추가」로 파일 앱(또는 사진)의 도면 PDF를 불러오세요. 여러 파일을 한 번에 고를 수 있어요.'}</small></div>`) + `<div style="height:10px"></div><small class="hint">도면 파일은 이 기기 안에만 저장돼요. 마킹은 원본과 따로 저장되어 원본은 바뀌지 않아요.</small></div>`;
 }
 function drawFormHTML() {
   const d = dform.rec, isNew = dform.isNew, vs = d.versions || [];
@@ -1915,7 +1916,7 @@ function vChrome() {
     <button class="vb ${dv.pencilOnly ? 'on' : ''}" id="v-pencil" title="펜슬로만 그리고 손가락은 이동">✍<small>펜슬전용</small></button>
     <button class="vb" id="v-toc">📑<small>목차</small></button>${d.kind === 'hb' ? '<button class="vb" id="v-bm">🔖<small>북마크</small></button>' : ''}
     <button class="vb" id="v-fit">⤢<small>맞춤</small></button><button class="vb" id="v-clear">🗑<small>페이지지움</small></button><button class="vb" id="v-export">⬇<small>이미지</small></button></div>`;
-  const on = (id, fn, ev = 'click') => { const e = $('#' + id); if (e) e.addEventListener(ev, fn); };
+  const on = (id, fn, ev = 'click') => { const e = $('#' + id); if (!e) return; const k = '_on_' + ev; if (e[k]) e.removeEventListener(ev, e[k]); e[k] = fn; e.addEventListener(ev, fn); };
   on('v-close', closeViewer);
   on('v-ver', e => openViewer(dv.d.id, e.target.value), 'change');
   on('v-prev', () => dv.page > 1 && vGoPage(dv.page - 1)); on('v-next', () => dv.page < dv.pages && vGoPage(dv.page + 1));
@@ -2071,7 +2072,7 @@ function vExport() {
 function bindDraw(on) {
   document.querySelectorAll('[data-dcat]').forEach(b => b.onclick = () => { state.dcat = b.dataset.dcat; render(); });
   on('dw-add', () => { dform = { isNew: true, rec: { id: uid() } }; render(); window.scrollTo(0, 0); });
-  on('dw-q', e => { state.dq = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#dw-q'); q.focus(); q.setSelectionRange(pos, pos); }, 'input');
+  on('dw-q', e => { state.dq = e.target.value; liveUpdate(); }, 'input');
   document.querySelectorAll('[data-dopen]').forEach(b => b.onclick = () => openViewer(b.dataset.dopen));
   document.querySelectorAll('[data-dedit]').forEach(b => b.onclick = () => { dform = { isNew: false, rec: JSON.parse(JSON.stringify(cache.drawings.find(x => x.id === b.dataset.dedit))) }; render(); window.scrollTo(0, 0); });
   on('df-save', saveDrawForm); on('df-cancel', () => { dform = null; render(); });
@@ -2101,7 +2102,10 @@ let hbform = null, hbBusy = '';
 const hbSort = (a, b) => (a.no || '~').localeCompare(b.no || '~') || (a.title || '').localeCompare(b.title || '');
 function hbDays() { return hbChecked ? Math.floor((Date.now() - hbChecked) / 864e5) : null; }
 
-const HB_CATS = [['신호기', ['신호기', '표지', '진로']], ['궤도회로', ['궤도']], ['연동', ['연동', '쇄정']], ['ATP·ATC', ['ATP', 'ATC', 'ATS', 'KTCS', 'CBTC', '차상', '열차제어']], ['선로전환기', ['선로전환', '전철기']], ['전원', ['전원', '전력', 'UPS']]];
+const HB_GROUPS = { '01': '신호제어설비', '02': '신호기', '03': '선로전환기', '04': '궤도회로', '05': '폐색', '06': '연동', '07': 'KTCS', '08': 'CTC', '09': '전원설비', '10': '전선로', '12': '보호대책', '13': '안전설비', '14': '기타설비' };
+const hbGrp = h => { const m = String(h.no || '').match(/S\s*[-_]?\s*(\d{2})/i); return m ? m[1] : '기타'; };
+const hbGrpName = g => g === '기타' ? '분류 없음' : `KR S-${g} ${HB_GROUPS[g] || ''}`.trim();
+const HB_CATS_OLD = [['신호기', ['신호기', '표지', '진로']], ['궤도회로', ['궤도']], ['연동', ['연동', '쇄정']], ['ATP·ATC', ['ATP', 'ATC', 'ATS', 'KTCS', 'CBTC', '차상', '열차제어']], ['선로전환기', ['선로전환', '전철기']], ['전원', ['전원', '전력', 'UPS']]];
 function hbHTML() {
   if (hbform) return hbDetailHTML();
   const busy = hbBusy ? `<div class="banner">⏳ ${esc(hbBusy)}</div>` : '';
@@ -2117,13 +2121,17 @@ function hbHTML() {
   const r = state.hbRes;
   const res = r ? `<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="flex:1">"${esc(r.q)}" 본문 검색 ${r.items.length}건${r.items.length >= 200 ? ' (200건까지)' : ''}</b><button class="btn ghost sm" id="hbs-clear">지우기</button></div>${r.items.map(it => `<div class="item" data-hbgo="${it.hid}:${it.page}" style="padding:8px 0;border-top:1px solid var(--line)"><div class="t">${esc(it.no)} ${esc(it.title)} · ${it.page}쪽</div><div class="m">…${it.snip}…</div></div>`).join('') || '<small class="hint">본문에서 찾지 못했어요.</small>'}<small class="hint">결과를 누르면 그 쪽이 열려요.</small></div>` : '';
   const cat = state.hbCat || '', q = r ? '' : (state.hbsq || '').replace(/\s+/g, '').toLowerCase();
-  const inCat = (h, c) => c === '⭐' ? h.fav : (HB_CATS.find(x => x[0] === c) || [0, []])[1].some(k => (h.title || '').includes(k));
-  const cats = [['', all.length], ...HB_CATS.map(([c]) => [c, all.filter(h => inCat(h, c)).length]).filter(x => x[1]), ...(all.some(h => h.fav) ? [['⭐', all.filter(h => h.fav).length]] : [])];
+  const inCat = (h, c) => c === '⭐' ? h.fav : hbGrp(h) === c;
+  const grps = [...new Set(all.map(hbGrp))].sort((a, b) => a === '기타' ? 1 : b === '기타' ? -1 : a.localeCompare(b));
+  const cats = [['', all.length], ...grps.map(g => [g, all.filter(h => hbGrp(h) === g).length]), ...(all.some(h => h.fav) ? [['⭐', all.filter(h => h.fav).length]] : [])];
   const list = all.filter(h => (!cat || inCat(h, cat)) && (!q || [h.no, h.title].join('').replace(/\s+/g, '').toLowerCase().includes(q))).sort((a, b) => (!!b.newer - !!a.newer) || hbSort(a, b));
-  const chips = all.length ? `<div class="fchips">${cats.map(([c, n]) => `<button data-hbcat="${c}" class="${cat === c ? 'on' : ''}">${c || '전체'} ${n}</button>`).join('')}</div>` : '';
-  const grid = list.map(h => `<div class="hbcard"><div class="no"><span>${h.fav ? '⭐ ' : ''}${esc(h.no || '')}</span>${h.newer ? '<span class="chip red">새 개정</span>' : ''}</div><b data-hbopen="${h.id}">${esc(h.title || h.fname || '')}</b><div class="mt">Rev.${esc(h.rev || '-')} · ${esc((h.date || '').slice(0, 7))} · ${h.pages || '?'}쪽${h.indexed ? '' : ' · 검색 준비 안 됨'}</div>
-    <div style="display:flex;gap:6px;margin-top:4px"><button class="btn sm" data-hbopen="${h.id}" style="flex:1">📖 열기</button><button class="btn ghost sm" data-hbinfo="${h.id}">정보</button></div></div>`).join('');
-  return busy + top + rev + res + chips + (q && !r ? `<small class="hint" style="display:block;margin:-4px 0 8px">제목·문서번호에 「${esc(state.hbsq)}」가 들어간 편람 · 본문까지 찾으려면 「검색」을 누르세요</small>` : '') + (grid ? `<div class="g3">${grid}</div>` : `<div class="card"><small class="hint">${all.length ? '해당하는 편람이 없어요.' : '아직 저장된 편람이 없어요. 위의 「편람 PDF 불러오기」로 파일 앱(OneDrive 등)의 편람 PDF를 모두 골라 한 번에 불러오세요.'}</small></div>`)
+  const chips = all.length ? `<div class="fchips">${cats.map(([c, n]) => `<button data-hbcat="${c}" class="${cat === c ? 'on' : ''}">${c === '' ? '전체' : c === '⭐' ? '⭐ 즐겨찾기' : c === '기타' ? '분류 없음' : `S-${c} ${HB_GROUPS[c] || ''}`} ${n}</button>`).join('')}</div>` : '';
+  const recentRev = h => (h.history || []).length && (h.history[h.history.length - 1].replacedAt || '') >= addDays(today(), -7);
+  const card = h => `<div class="hbcard"><div class="no"><span>${h.fav ? '⭐ ' : ''}${esc(h.no || '')}</span>${h.newer ? '<span class="chip red">새 개정</span>' : recentRev(h) ? '<span class="chip amb">개정됨</span>' : ''}</div><b data-hbopen="${h.id}">${esc(h.title || h.fname || '')}</b><div class="mt">Rev.${esc(h.rev || '-')} · ${esc((h.date || '').slice(0, 7))} · ${h.pages || '?'}쪽${h.indexed ? '' : ' · 검색 준비 안 됨'}</div>
+    <div style="display:flex;gap:6px;margin-top:4px"><button class="btn sm" data-hbopen="${h.id}" style="flex:1">📖 열기</button><button class="btn ghost sm" data-hbinfo="${h.id}">정보·개정</button></div></div>`;
+  const grouped = !cat && !q;
+  const grid = grouped ? grps.map(g => { const hs = list.filter(h => hbGrp(h) === g); return hs.length ? `<h3 style="margin:14px 2px 8px">${esc(hbGrpName(g))} <small class="hint">${hs.length}개</small></h3><div class="g3">${hs.map(card).join('')}</div>` : ''; }).join('') : (list.length ? `<div class="g3">${list.map(card).join('')}</div>` : '');
+  return busy + top + rev + '<div id="live">' + res + chips + (q && !r ? `<small class="hint" style="display:block;margin:-4px 0 8px">제목·문서번호에 「${esc(state.hbsq)}」가 들어간 편람 · 본문까지 찾으려면 「검색」을 누르세요</small>` : '') + (grid ? grid : `<div class="card"><small class="hint">${all.length ? '해당하는 편람이 없어요.' : '아직 저장된 편람이 없어요. 위의 「편람 PDF 불러오기」로 파일 앱(OneDrive 등)의 편람 PDF를 모두 골라 한 번에 불러오세요.'}</small></div>`)
     + `<div style="height:10px"></div><small class="hint">파일 이름의 「KR S-06010 연동장치 일반사항(250630, Rev.9)」에서 문서번호·개정일·Rev를 자동으로 읽어요. 저장된 편람 ${all.length}개${all.some(h => !h.indexed) ? ` · <button class="btn ghost sm" id="hb-reindex">검색 준비 다시 하기</button>` : ''}</small>`;
 }
 function hbListHTML() {
@@ -2135,14 +2143,15 @@ function hbListHTML() {
   ${list.map(h => `<div class="card"><div class="item" data-hbopen="${h.id}"><div class="t">${h.fav ? '⭐ ' : ''}${esc(h.no)} ${esc(h.title)}</div>
     <div class="m">Rev.${esc(h.rev || '-')} · ${esc(h.date || '')} · ${h.pages || '?'}쪽${h.newer ? ` · <b style="color:var(--bad)">새 개정 Rev.${esc(h.newer.rev)} (${esc(h.newer.date)}) 있음</b>` : ''}${h.indexed ? '' : ' · 검색 준비 안 됨'}</div></div>
     <div class="btns" style="margin-top:8px"><button class="btn sm" data-hbopen="${h.id}">📖 열기</button><button class="btn ghost sm" data-hbinfo="${h.id}">개정사항 · 정보</button></div></div>`).join('') || `<div class="card"><small class="hint">${cache.hbs.length ? '해당하는 편람이 없어요.' : '아직 저장된 편람이 없어요. 아이패드 파일 앱(OneDrive 등)에 있는 편람 PDF를 모두 골라 한 번에 불러오세요.'}</small></div>`}
-  <small class="hint">저장된 편람 ${cache.hbs.length}개${cache.hbs.some(h => !h.indexed) ? ` · <button class="btn ghost sm" id="hb-reindex">검색 준비 다시 하기</button>` : ''}</small>`;
+  <small class="hint">저장된 편람 ${cache.hbs.length}개${cache.hbs.some(h => !h.indexed) ? ` · <button class="btn ghost sm" id="hb-reindex">검색 준비 다시 하기</button>` : ''}</small></div>`;
 }
-async function hbImport(files) {
+async function hbImport(files, target, meta = {}) {
   const added = [], updated = [], failed = [];
   for (const [i, file] of [...files].entries()) {
     hbBusy = `편람 저장 중 (${i + 1}/${files.length}) ${file.name}`; render();
     try {
-      const info = parseHbName(file.name), ex = info.no ? cache.hbs.find(h => h.no === info.no) : null;
+      const info = parseHbName(file.name); if (target) { info.no = target.no; info.title = target.title; if (meta.rev) info.rev = meta.rev; if (meta.date) info.date = meta.date; }
+      const ex = target || (info.no ? cache.hbs.find(h => h.no === info.no) : null);
       if (ex && ex.rev && info.rev && +info.rev < +ex.rev) { failed.push(`${file.name} (이미 더 최신 Rev.${ex.rev}가 있어요)`); continue; }
       if (ex && ex.rev === info.rev && ex.date === info.date) { failed.push(`${file.name} (같은 판이 이미 있어요)`); continue; }
       const fid = uid();
@@ -2158,8 +2167,9 @@ async function hbImport(files) {
       }
       const pages = doc.numPages; pdfClose(doc);
       if (ex) {
-        ex.history = (ex.history || []).concat({ rev: ex.rev, date: ex.date, replacedAt: today() });
-        await dbDel('files', ex.fileId); for (const x of await dbAll('hbtext')) if (x.fileId === ex.fileId) await dbDel('hbtext', x.k);
+        /* 예전 판 PDF는 지우지 않고 보유 이력에 남김 (열어보기 가능, 필요 없으면 정보 화면에서 삭제). 검색용 글자만 정리 */
+        ex.history = (ex.history || []).concat({ rev: ex.rev, date: ex.date, replacedAt: today(), fileId: ex.fileId, pages: ex.pages, fname: ex.fname });
+        for (const x of await dbAll('hbtext')) if (x.fileId === ex.fileId) await dbDel('hbtext', x.k);
         Object.assign(ex, { title: info.title || ex.title, rev: info.rev, date: info.date, fileId: fid, fname: file.name, pages, revPage, tocPage, indexed: true, updatedAt: Date.now() });
         if (ex.newer && +ex.newer.rev <= +info.rev) delete ex.newer;
         await dbPut('hbs', ex); updated.push(`${ex.no} Rev.${info.rev}`);
@@ -2247,21 +2257,38 @@ async function hbAuto() {
   } catch (e) { toast('자동 확인이 안 돼요 (' + (e.name === 'AbortError' ? '시간 초과' : '사이트 보안 제한') + '). ①로 열어서 ②로 붙여넣어 주세요'); }
 }
 function hbDetailHTML() {
-  const h = hbform.rec, ch = h.changes || [];
-  return `<h2>${esc(h.no)} ${esc(h.title)}</h2>
-  <div class="card"><div class="kv" style="margin:0;color:var(--tx)"><span>현재 보유: <b>Rev.${esc(h.rev || '-')}</b> · ${esc(h.date || '')} · ${h.pages}쪽</span><label class="chk" style="margin:0"><input id="hbd-fav" type="checkbox" ${h.fav ? 'checked' : ''}> ⭐ 즐겨찾기</label></div>
-    ${h.newer ? `<div class="banner" style="margin:10px 0 0">🆕 사이트에 Rev.${esc(h.newer.rev)} (${esc(h.newer.date)})이 있어요. 새 PDF를 받아 불러오세요.</div>` : ''}
-    <div class="btns"><button class="btn" data-hbgo="${h.id}:1">📖 열기</button>${h.revPage ? `<button class="btn ghost" data-hbgo="${h.id}:${h.revPage}">📜 PDF 개정이력표 (${h.revPage}쪽)</button>` : ''}${h.tocPage ? `<button class="btn ghost" data-hbgo="${h.id}:${h.tocPage}">📑 목차 (${h.tocPage}쪽)</button>` : ''}</div>
-    ${(h.bookmarks || []).length ? `<h3>🔖 북마크</h3>${h.bookmarks.map((b, i) => `<div class="kv" style="color:var(--tx)"><button class="btn ghost sm" data-hbgo="${h.id}:${b.page}">${b.page}쪽</button><span style="flex:1;margin-left:8px">${esc(b.label)}</span><button class="btn danger sm" data-hbbm="${i}">✕</button></div>`).join('')}` : ''}
-    ${(h.history || []).length ? `<h3>보유 이력</h3>${h.history.map(x => `<div class="kv">Rev.${esc(x.rev)} (${esc(x.date)}) → ${esc(x.replacedAt)}에 교체</div>`).join('')}` : ''}</div>
-  <h3>📝 개정사항 정리표</h3>
-  ${ch.slice().reverse().map((c, ri) => { const i = ch.length - 1 - ri; return `<div class="card"><div class="t" style="font-weight:700">Rev.${esc(c.rev)} · ${esc(c.date)} · ${esc(c.clause)}</div>${c.before ? `<div class="m">변경 전: ${esc(c.before)}</div>` : ''}${c.after ? `<div class="m">변경 후: ${esc(c.after)}</div>` : ''}${c.impact ? `<div class="m">⚠ 현장 영향: ${esc(c.impact)}</div>` : ''}<div class="btns"><button class="btn danger sm" data-hbcx="${i}">삭제</button></div></div>`; }).join('') || '<div class="card"><small class="hint">개정 내용 중 현장에 영향이 있는 것을 정리해 두세요. PDF 앞쪽 개정이력표를 참고하면 좋아요.</small></div>'}
-  <div class="card"><div class="row"><div><label>Rev</label><input id="hbc-rev" type="text" value="${esc(h.rev || '')}"></div><div><label>개정일</label><input id="hbc-date" type="date" value="${esc(h.date || '')}"></div></div>
+  const h = hbform.rec, ch = h.changes || [], hist = (h.history || []).slice().reverse();
+  const f = (id, l, v, t = 'text', ph = '') => `<div><label>${l}</label><input id="${id}" type="${t}" value="${esc(v || '')}" placeholder="${ph}"></div>`;
+  return `<button class="btn ghost sm" id="hbd-back" style="margin-bottom:12px">‹ 편람으로</button>
+  <h2 style="margin-top:0">${esc(h.no)} ${esc(h.title)}</h2>
+  ${h.newer ? `<div class="revc red"><b>🔔 사이트에 새 개정 Rev.${esc(h.newer.rev)} (${esc(h.newer.date || '')})이 있어요</b><div class="hint">새 PDF를 내려받아 아래 「개정 파일 추가」로 넣으면 현재판이 바뀌어요.</div></div>` : ''}
+  <div class="card"><div class="kv" style="margin:0 0 8px;color:var(--tx)"><span>현재판: <b>Rev.${esc(h.rev || '-')}</b> · ${esc(h.date || '')} · ${h.pages || '?'}쪽</span></div>
+    <div class="btns" style="margin-top:0"><button class="btn" data-hbgo="${h.id}:1">📖 현재판 열기</button>${h.revPage ? `<button class="btn ghost" data-hbgo="${h.id}:${h.revPage}">📜 개정이력표 (${h.revPage}쪽)</button>` : ''}${h.tocPage ? `<button class="btn ghost" data-hbgo="${h.id}:${h.tocPage}">📑 목차 (${h.tocPage}쪽)</button>` : ''}</div></div>
+  <h3>✏️ 편람 정보</h3>
+  <div class="card"><div class="row">${f('hbd-no', '문서번호', h.no, 'text', 'KR S-06010')}${f('hbd-title', '제목', h.title)}</div>
+    <div class="row">${f('hbd-rev', '현재 Rev', h.rev)}${f('hbd-date', '개정일', h.date, 'date')}</div>
+    <label>메모</label><textarea id="hbd-memo" placeholder="예: 우리 현장 적용 조항, 자주 보는 쪽">${esc(h.memo || '')}</textarea>
+    <label class="chk"><input id="hbd-fav" type="checkbox" ${h.fav ? 'checked' : ''}> ⭐ 즐겨찾기</label>
+    <div class="btns"><button class="btn" id="hbd-save">💾 정보 저장</button></div>
+    <small class="hint">문서번호 앞 두 자리(KR S-<b>06</b>)로 편람 목록의 분류가 정해져요.</small></div>
+  <h3>📄 개정 파일 추가</h3>
+  <div class="card"><div class="row">${f('hbv-rev', '새 Rev', '', 'text', '예: 10')}${f('hbv-date', '개정일', today(), 'date')}</div>
+    <label class="btn ghost block" style="margin-top:10px">📥 새 개정 PDF 선택해서 추가<input id="hbv-file" type="file" accept="application/pdf,.pdf" style="display:none"></label>
+    <small class="hint">추가한 파일이 <b>현재판</b>이 되어 열기·검색에 바로 쓰여요. 예전 판은 아래 「보유 이력」에 남아서 열어 볼 수 있어요. 파일 이름에 Rev가 있으면 비워 둬도 돼요.</small></div>
+  <h3>🗂 보유 이력 <small class="hint">${hist.length}개</small></h3>
+  <div class="card">${hist.map((x, ri) => { const i = (h.history.length - 1) - ri; return `<div class="kv" style="margin:0 0 8px;color:var(--tx);align-items:center"><span>Rev.${esc(x.rev || '-')} (${esc(x.date || '')}) → ${esc(x.replacedAt || '')}에 교체${x.fileId ? '' : ' · 파일 없음'}</span><span style="display:flex;gap:6px">${x.fileId ? `<button class="btn ghost sm" data-hbvopen="${i}">열기</button><button class="btn danger sm" data-hbvdel="${i}">파일 삭제</button>` : ''}</span></div>`; }).join('') || '<small class="hint">아직 예전 판이 없어요.</small>'}
+    ${hist.some(x => x.fileId) ? '<small class="hint">예전 판 파일을 지우면 아이패드 공간이 늘어나요. 이력 기록은 남아요.</small>' : ''}</div>
+  ${(h.bookmarks || []).length ? `<h3>🔖 북마크</h3><div class="card">${h.bookmarks.map((b, i) => `<div class="kv" style="color:var(--tx)"><button class="btn ghost sm" data-hbgo="${h.id}:${b.page}">${b.page}쪽</button><span style="flex:1;margin-left:8px">${esc(b.label)}</span><button class="btn danger sm" data-hbbm="${i}">✕</button></div>`).join('')}</div>` : ''}
+  <h3>📝 개정 내용 정리 (내 메모) <small class="hint">${ch.length}건</small></h3>
+  <div class="card"><small class="hint" style="display:block;margin-bottom:8px">이 편람이 개정될 때 <b>바뀐 조항을 내가 정리해 두는 표</b>예요. 이 정보 화면에만 저장되고(백업 포함), 편람 PDF는 바뀌지 않아요.</small>
+    ${ch.slice().reverse().map((c, ri) => { const i = ch.length - 1 - ri; return `<div style="padding:8px 0;border-top:1px solid var(--line)"><div style="display:flex;gap:8px"><b style="flex:1">Rev.${esc(c.rev)} · ${esc(c.date)} · ${esc(c.clause)}</b><button class="btn danger sm" data-hbcx="${i}">삭제</button></div>${c.before ? `<div class="m">변경 전: ${esc(c.before)}</div>` : ''}${c.after ? `<div class="m">변경 후: ${esc(c.after)}</div>` : ''}${c.impact ? `<div class="m" style="color:var(--acc)">현장 영향: ${esc(c.impact)}</div>` : ''}</div>`; }).join('')}
+    <details style="margin-top:8px"><summary style="font-weight:700;cursor:pointer;min-height:36px">＋ 정리 항목 추가</summary>
+    <div class="row"><div><label>Rev</label><input id="hbc-rev" type="text" value="${esc(h.rev || '')}"></div><div><label>개정일</label><input id="hbc-date" type="date" value="${esc(h.date || '')}"></div></div>
     <label>조항</label><input id="hbc-clause" type="text" placeholder="예: 3.2 신호기 설치위치">
     <label>변경 전 요약</label><textarea id="hbc-before" style="min-height:60px"></textarea><label>변경 후 요약</label><textarea id="hbc-after" style="min-height:60px"></textarea>
     <label>현장 영향 메모</label><input id="hbc-impact" type="text" placeholder="예: 우리 현장 입환신호기 3기 위치 재검토 필요">
-    <div class="btns"><button class="btn" id="hbc-add">＋ 정리표에 추가</button></div></div>
-  <div class="btns"><button class="btn ghost" id="hbd-back">← 목록으로</button><button class="btn danger" id="hbd-del">이 편람 삭제</button></div>`;
+    <div class="btns"><button class="btn" id="hbc-add">＋ 정리표에 추가</button></div></details></div>
+  <div class="btns"><button class="btn danger" id="hbd-del">이 편람 삭제</button></div>`;
 }
 async function hbOpen(hid, page) {
   const h = cache.hbs.find(x => x.id === hid); if (!h) return;
@@ -2294,7 +2321,7 @@ function bindHb(on) {
   document.querySelectorAll('[data-hbs]').forEach(b => b.onclick = () => { state.hbs = b.dataset.hbs; render(); window.scrollTo(0, 0); });
   document.querySelectorAll('[data-hbcat]').forEach(b => b.onclick = () => { state.hbCat = b.dataset.hbcat; render(); });
   on('hbs-clear', () => { state.hbRes = null; state.hbsq = ''; render(); });
-  on('hbs-q', e => { state.hbsq = e.target.value; if (!e.target.value) state.hbRes = null; const pos = e.target.selectionStart, y = window.scrollY; render(); window.scrollTo(0, y); const q = $('#hbs-q'); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }, 'input');
+  on('hbs-q', e => { state.hbsq = e.target.value; if (!e.target.value) state.hbRes = null; liveUpdate(); }, 'input');
   on('hb-file', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) hbImport(fs); }, 'change');
   on('hb-q', e => { state.hbq = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#hb-q'); q.focus(); q.setSelectionRange(pos, pos); }, 'input');
   on('hb-fav', e => { state.hbFav = e.target.checked; render(); }, 'change');
@@ -2310,6 +2337,11 @@ function bindHb(on) {
     const save = async () => { await dbPut('hbs', hbform.rec); await reload(); };
     on('hbd-back', () => { hbform = null; render(); });
     on('hbd-fav', async e => { hbform.rec.fav = e.target.checked; await save(); });
+    on('hbd-save', async () => { const g = id => ($('#' + id).value || '').trim(), r = hbform.rec; if (!g('hbd-no') && !g('hbd-title')) return toast('문서번호나 제목을 넣어 주세요'); const dup = g('hbd-no') && cache.hbs.find(x => x.id !== r.id && x.no === g('hbd-no')); if (dup) return toast('같은 문서번호의 편람이 이미 있어요');
+      Object.assign(r, { no: g('hbd-no'), title: g('hbd-title'), rev: g('hbd-rev'), date: g('hbd-date'), memo: $('#hbd-memo').value, fav: $('#hbd-fav').checked, updatedAt: Date.now() }); await save(); render(); toast('정보를 저장했어요 ✔'); });
+    on('hbv-file', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const id = hbform.rec.id, meta = { rev: ($('#hbv-rev').value || '').trim(), date: $('#hbv-date').value }; hbform = null; await hbImport([f], cache.hbs.find(x => x.id === id), meta); const h = cache.hbs.find(x => x.id === id); if (h) { hbform = { rec: JSON.parse(JSON.stringify(h)) }; render(); } }, 'change');
+    document.querySelectorAll('[data-hbvopen]').forEach(b => b.onclick = () => { const h = hbform.rec, x = h.history[+b.dataset.hbvopen]; openViewer({ id: h.id + '-old', kind: 'hb', no: h.no, name: `${h.title} (예전 판 Rev.${x.rev || '-'})`, versions: [{ vid: 'old', fileId: x.fileId, pages: x.pages }], cur: 'old' }, 'old', 1); });
+    document.querySelectorAll('[data-hbvdel]').forEach(b => b.onclick = async () => { const x = hbform.rec.history[+b.dataset.hbvdel]; if (!confirm(`Rev.${x.rev || '-'} 예전 판 파일을 지울까요? 이력 기록은 남아요.`)) return; await dbDel('files', x.fileId); delete x.fileId; await save(); render(); toast('예전 판 파일을 지웠어요'); });
     document.querySelectorAll('[data-hbbm]').forEach(b => b.onclick = async () => { hbform.rec.bookmarks.splice(+b.dataset.hbbm, 1); await save(); render(); });
     on('hbc-add', async () => {
       const g = id => ($('#' + id).value || '').trim(), c = { rev: g('hbc-rev'), date: g('hbc-date'), clause: g('hbc-clause'), before: g('hbc-before'), after: g('hbc-after'), impact: g('hbc-impact') };
@@ -2317,13 +2349,13 @@ function bindHb(on) {
       hbform.rec.changes = (hbform.rec.changes || []).concat(c); await save(); render(); toast('정리표에 추가했어요 ✔');
     });
     document.querySelectorAll('[data-hbcx]').forEach(b => b.onclick = async () => { if (!confirm('이 정리 항목을 삭제할까요?')) return; hbform.rec.changes.splice(+b.dataset.hbcx, 1); await save(); render(); });
-    on('hbd-del', async () => { if (!confirm('이 편람과 메모·북마크를 삭제할까요?')) return; const h = hbform.rec; await dbDel('files', h.fileId); for (const x of await dbAll('hbtext')) if (x.fileId === h.fileId) await dbDel('hbtext', x.k); for (const a of await dbAll('annots')) if (a.fileId === h.fileId) await dbDel('annots', a.k); await dbDel('hbs', h.id); hbform = null; await reload(); render(); toast('삭제했어요'); });
+    on('hbd-del', async () => { if (!confirm('이 편람과 메모·북마크를 삭제할까요?')) return; const h = hbform.rec; await dbDel('files', h.fileId); for (const x of h.history || []) if (x.fileId) await dbDel('files', x.fileId); for (const x of await dbAll('hbtext')) if (x.fileId === h.fileId) await dbDel('hbtext', x.k); for (const a of await dbAll('annots')) if (a.fileId === h.fileId) await dbDel('annots', a.k); await dbDel('hbs', h.id); hbform = null; await reload(); render(); toast('삭제했어요'); });
   }
 }
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '2.0 (2026-12-04)';
+const APP_VER = '2.1 (2026-12-04)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -2351,7 +2383,7 @@ async function selfCheck() {
 }
 
 /* ---------- 렌더링 · 이벤트 ---------- */
-function render() {
+function pageHTML() {
   $('#hd-title').textContent = TITLES[state.tab] || '';
   $('#hd-home').style.visibility = state.tab === 'home' ? 'hidden' : 'visible';
   let html = '';
@@ -2360,16 +2392,23 @@ function render() {
   if (state.tab === 'home') html += homeHTML();
   else if (state.tab === 'draw') html += drawHTML();
   else if (state.tab === 'man') html += hbHTML();
-  else if (state.tab === 'log') { if (state.sub === 'input' && !form) return startLog(); html += logTabHTML(); }
+  else if (state.tab === 'log') { if (state.sub === 'input' && !form) { startLog(); return null; } html += logTabHTML(); }
   else if (state.tab === 'prog') html += progHTML();
   else if (state.tab === 'ref') html += tradesHTML();
   else if (state.tab === 'journal') { if (!jform) newJournal(); html += journalHTML(); }
   else html += dataHTML();
-  $('#app').innerHTML = html;
-  bind();
+  return html;
+}
+function render() { const h = pageHTML(); if (h == null) return; $('#app').innerHTML = h; bind(); }
+/* 검색칸은 그대로 두고 결과만 새로 그림 (아이패드 한글 입력이 자음·모음으로 갈라지지 않게) */
+function liveUpdate() {
+  const cur = $('#live'), h = pageHTML(); if (h == null) return;
+  if (!cur) { $('#app').innerHTML = h; bind(); return; }
+  const tmp = document.createElement('div'); tmp.innerHTML = h; const neu = tmp.querySelector('#live');
+  if (neu) cur.replaceWith(neu); bind();
 }
 function bind() {
-  const on = (id, fn, ev = 'click') => { const e = $('#' + id); if (e) e.addEventListener(ev, fn); };
+  const on = (id, fn, ev = 'click') => { const e = $('#' + id); if (!e) return; const k = '_on_' + ev; if (e[k]) e.removeEventListener(ev, e[k]); e[k] = fn; e.addEventListener(ev, fn); };
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   on('p-cut', e => { state.cut = e.target.value || ''; render(); }, 'change');
   if (state.tab === 'home') {
@@ -2394,7 +2433,7 @@ function bind() {
       const rs = $('#res'); if (rs && !rs._stp) { rs._stp = 1; rs.addEventListener('click', e => { const b = e.target.closest('[data-stp]'); if (!b) return; const inp = b.parentNode.querySelector('input'); inp.value = Math.max(0, Math.round((num(inp.value) + +b.dataset.stp) * 100) / 100); inp.dispatchEvent(new Event('input', { bubbles: true })); }); }
     }
     if (state.sub === 'list') {
-      on('q', e => { state.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); }, 'input');
+      on('q', e => { state.q = e.target.value; liveUpdate(); }, 'input');
       on('l-from', e => { state.lFrom = e.target.value; render(); }, 'change'); on('l-to', e => { state.lTo = e.target.value; render(); }, 'change');
       on('l-imp', e => { state.impOnly = e.target.checked; render(); }, 'change');
       on('l-clear', () => { state.q = ''; state.lFrom = ''; state.lTo = ''; state.impOnly = false; render(); });
@@ -2402,7 +2441,7 @@ function bind() {
       document.querySelectorAll('[data-open]').forEach(el => el.onclick = () => startLog(el.dataset.open));
     }
   }
-  if (state.tab === 'prog') { on('p-goto', () => { state.tab = 'ref'; state.mtab = 'trades'; render(); }); on('p-q', e => { state.pq = e.target.value; const pos = e.target.selectionStart, y = window.scrollY; render(); window.scrollTo(0, y); const q = $('#p-q'); q.focus(); q.setSelectionRange(pos, pos); }, 'input'); on('p-sort', e => { state.psort = e.target.value; const y = window.scrollY; render(); window.scrollTo(0, y); }, 'change'); document.querySelectorAll('.tcard[data-tid]').forEach(c => { c.onclick = () => tradeHistory(c.dataset.tid); c.onkeydown = e => { if (e.key === 'Enter') tradeHistory(c.dataset.tid); }; }); }
+  if (state.tab === 'prog') { on('p-goto', () => { state.tab = 'ref'; state.mtab = 'trades'; render(); }); on('p-q', e => { state.pq = e.target.value; liveUpdate(); }, 'input'); on('p-sort', e => { state.psort = e.target.value; const y = window.scrollY; render(); window.scrollTo(0, y); }, 'change'); document.querySelectorAll('.tcard[data-tid]').forEach(c => { c.onclick = () => tradeHistory(c.dataset.tid); c.onkeydown = e => { if (e.key === 'Enter') tradeHistory(c.dataset.tid); }; }); }
   if (state.tab === 'ref') {
     document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { state.mtab = b.dataset.mt; mform = null; render(); });
     on('t-csv', e => { if (e.target.files[0]) importTradesCSV(e.target.files[0]); e.target.value = ''; }, 'change'); on('t-tpl', tradesTemplate);
