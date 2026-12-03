@@ -240,9 +240,10 @@ header .hd-d{font-size:14px;opacity:.8;white-space:nowrap}
 .scene>*{position:relative;z-index:1}
 .scene img.ci{height:92px;width:auto;max-width:92%;object-fit:contain;margin-bottom:2px}
 .scene svg{display:block}
-.scene.full{aspect-ratio:16/9;min-height:0;background:#000}
+/* 아이패드 Safari: 비율만으로 높이를 잡으면 0이 되므로 그림이 직접 높이를 만든다 */
+.scene.full{display:block;flex:none;min-height:0;height:auto;background:#000}
 .scene.full::before,.scene.full::after{display:none}
-.scene.full img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.scene.full img{position:static;display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
 :root[data-theme=dark] .scene.full img{filter:brightness(.88)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .scene.full img{filter:brightness(.88)}}
 @media(max-width:600px){.hcards{grid-template-columns:minmax(0,1fr)}}
@@ -2078,7 +2079,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '1.7 (2026-12-03)';
+const APP_VER = '1.7.1 (2026-12-03)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
