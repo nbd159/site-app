@@ -284,6 +284,9 @@ header .hd-d{font-size:14px;opacity:.8;white-space:nowrap}
 .tcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:7px;box-shadow:var(--sh)}
 .tcard .tt{display:flex;align-items:baseline;gap:8px}.tcard .tt b{flex:1;font-size:16px}.tcard .tt em{font-style:normal;font-size:20px;font-weight:800;color:var(--acc)}
 .tbar{position:relative;height:9px;border-radius:5px;background:var(--line)}.tbar i{display:block;height:9px;border-radius:5px;background:var(--acc)}.tbar u{position:absolute;top:-4px;width:2px;height:17px;background:var(--tx)}
+.tcard{cursor:pointer}.tcard:active{transform:scale(.99)}
+.th-row{display:grid;grid-template-columns:86px 1fr auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;color:var(--tx);padding:10px 4px;min-height:56px}
+.th-row:active{background:var(--bg)}.th-row .d{font-weight:800}.th-row .d small{display:block;font-weight:400;color:var(--sub);font-size:12px}.th-row .m{min-width:0}.th-row .m small{display:block;color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.th-row .r{text-align:right;white-space:nowrap}.th-row .r small{display:block;font-size:12px}
 .tcard .tm{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--sub)}
 @media(max-width:600px){.tcards{grid-template-columns:minmax(0,1fr)}.lsteps button span{display:none}}
 pre.code{white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:220px;overflow:auto}
@@ -1505,6 +1508,35 @@ function progBases(cut) {
   return { yd: addDays(cut, -1), wk, mb };
 }
 const dlt = d => Math.abs(d) < 5e-5 ? '<b class="eq">변동 없음</b>' : `<b class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲' : '▼'}${Math.abs(d * 100).toFixed(1)}%p</b>`;
+/* 공종 카드 → 연동된 작업일보 히스토리 */
+function tradeRate(t, ci, cs) { const q = num(t.qty), wi = num(t.wIn), ws = num(t.wSet), w = wi + ws; const ri = q ? Math.min(1, ci / q) : 0, rs = q ? Math.min(1, cs / q) : 0; return w ? (ri * wi + rs * ws) / w : 0; }
+function tradeHistory(tid) {
+  const t = cache.trades.find(x => x.id === tid); if (!t) return;
+  const cut = state.cut || today(), u = esc(t.unit || '');
+  const logs = cache.logs.filter(l => l.date <= cut && (l.results || []).some(x => x.tradeId === tid)).slice().sort((a, b) => a.date.localeCompare(b.date) || (a.updatedAt || 0) - (b.updatedAt || 0));
+  let ci = num(t.prevIn), cs = num(t.prevSet), prev = tradeRate(t, ci, cs);
+  const rows = logs.map(l => { let di = 0, ds = 0; for (const x of l.results) if (x.tradeId === tid) { di += num(x.inQty); ds += num(x.setQty); }
+    ci += di; cs += ds; const rt = tradeRate(t, ci, cs), d = rt - prev; prev = rt;
+    return { l, di, ds, ci, cs, rt, d }; }).reverse();
+  const el = document.createElement('div'); el.className = 'pick'; el.id = 'thbox';
+  el.innerHTML = `<div class="pick-box" style="max-width:720px"><div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><small class="hint">${esc(t.code || '')} · ${fmtDate(cut)}까지</small><div style="font-size:19px;font-weight:800">${esc(t.name)}</div></div><button class="btn ghost sm" id="th-x" style="flex:none">닫기</button></div>
+    <div class="row" style="margin-top:10px;gap:10px">
+      <div class="card" style="margin:0;padding:10px 12px"><small class="hint">실행률</small><div style="font-size:22px;font-weight:800;color:var(--acc)">${pct(tradeRate(t, ci, cs))}</div></div>
+      <div class="card" style="margin:0;padding:10px 12px"><small class="hint">반입</small><div style="font-size:18px;font-weight:800">${fmtN(ci)}/${fmtN(t.qty)} ${u}</div></div>
+      <div class="card" style="margin:0;padding:10px 12px"><small class="hint">설치</small><div style="font-size:18px;font-weight:800">${fmtN(cs)}/${fmtN(t.qty)} ${u}</div></div>
+      <div class="card" style="margin:0;padding:10px 12px"><small class="hint">작업일보</small><div style="font-size:18px;font-weight:800">${logs.length}건</div></div></div>
+    <div id="pk-list" style="margin-top:8px">
+      <div class="pk-g" style="display:grid;grid-template-columns:86px 1fr auto;gap:10px"><span>날짜</span><span>그날 반입 · 설치 → 누계</span><span>실행률</span></div>
+      ${rows.map(x => `<button class="th-row" data-thlog="${esc(x.l.id)}"><span class="d">${fmtDate(x.l.date)}<small>${x.l.date.slice(0, 4)}${x.l.important ? ' ⭐' : ''}</small></span>
+        <span class="m"><b>반입 +${fmtN(x.di)} · 설치 +${fmtN(x.ds)}</b> <span class="hint" style="font-size:13px">→ ${fmtN(x.ci)} / ${fmtN(x.cs)} ${u}</span><small>${esc(x.l.section || '')}${x.l.section && x.l.progress ? ' · ' : ''}${esc((x.l.progress || '').slice(0, 60))}</small></span>
+        <span class="r"><b>${pct(x.rt)}</b><small class="${x.d > 5e-5 ? 'pos' : x.d < -5e-5 ? 'neg' : 'hint'}">${Math.abs(x.d) < 5e-5 ? '±0' : (x.d > 0 ? '▲' : '▼') + (Math.abs(x.d) * 100).toFixed(1) + '%p'}</small></span></button>`).join('') || '<div class="pk-g">이 공종이 들어간 작업일보가 아직 없어요</div>'}
+      ${num(t.prevIn) || num(t.prevSet) ? `<div class="th-row" style="cursor:default"><span class="d">기존 누계<small>앱 사용 전</small></span><span class="m">반입 ${fmtN(t.prevIn)} · 설치 ${fmtN(t.prevSet)} ${u}<small>공종마스터의 기존 누계</small></span><span class="r"><b>${pct(tradeRate(t, num(t.prevIn), num(t.prevSet)))}</b></span></div>` : ''}
+    </div><small class="hint" style="margin-top:8px">일보를 누르면 그 일보가 열려요. 최근 일보가 위에 있어요.</small></div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove();
+  $('#th-x').onclick = close; el.onclick = e => { if (e.target === el) close(); };
+  el.querySelectorAll('[data-thlog]').forEach(b => b.onclick = () => { close(); startLog(b.dataset.thlog); });
+}
 function progHTML() {
   const cut = state.cut || today(), rows = calcProgress(cut);
   const head = `<div class="card"><div class="row"><div><label>기준일 (이 날짜까지의 실적)</label><input id="p-cut" type="date" value="${esc(cut)}"></div><div style="display:flex;align-items:flex-end"><button class="btn ghost block" data-go="ref">⚙ 공종마스터 관리</button></div></div></div>`;
@@ -1521,9 +1553,10 @@ function progHTML() {
   if (srt === 'hi') list.sort((a, b) => b.rate - a.rate); else if (srt === 'lo') list.sort((a, b) => a.rate - b.rate); else if (srt === 'recent') list.sort((a, b) => (b.last || '').localeCompare(a.last || ''));
   const tools = `<div class="row" style="margin-bottom:10px;align-items:center"><input id="p-q" type="search" placeholder="공종 검색 (예: 신호기, 케이블 2.5)" value="${esc(state.pq || '')}" style="flex:3"><select id="p-sort" style="flex:1;min-width:150px">${[['', '기본 순서'], ['hi', '실행률 높은순'], ['lo', '실행률 낮은순'], ['recent', '최근 업데이트순']].map(([v, t]) => `<option value="${v}" ${srt === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
   const cards = list.map(r => { const hasPlan = r.t.plan !== '' && r.t.plan != null, d = r.rate - r.plan;
-    return `<div class="tcard"><div class="tt"><b>${esc(r.t.name)}</b><em>${pct(r.rate)}</em></div><div class="tbar"><i style="width:${Math.min(100, r.rate * 100).toFixed(1)}%"></i>${hasPlan ? `<u style="left:calc(${Math.min(100, r.plan * 100).toFixed(1)}% - 1px)"></u>` : ''}</div>
-      <div class="tm"><span>반입 ${fmtN(r.cin)}/${fmtN(r.t.qty)} · 설치 ${fmtN(r.cset)} ${esc(r.t.unit || '')}</span>${hasPlan ? `<b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}%p</b>` : ''}</div>
-      <div class="tm"><span>${r.last ? '최근 실적 ' + fmtDate(r.last) : '실적 없음'}</span>${hasPlan ? `<span>계획 ${pct(r.plan)}</span>` : ''}</div></div>`; }).join('');
+    const nLog = cache.logs.filter(l => l.date <= cut && (l.results || []).some(x => x.tradeId === r.t.id)).length;
+    return `<div class="tcard" data-tid="${esc(r.t.id)}" role="button" tabindex="0"><div class="tt"><b>${esc(r.t.name)}</b><em>${pct(r.rate)}</em></div><div class="tbar"><i style="width:${Math.min(100, r.rate * 100).toFixed(1)}%"></i>${hasPlan ? `<u style="left:calc(${Math.min(100, r.plan * 100).toFixed(1)}% - 1px)"></u>` : ''}</div>
+      <div class="tm"><span>반입 ${fmtN(r.cin)}/${fmtN(r.t.qty)} · 설치 ${fmtN(r.cset)}/${fmtN(r.t.qty)} ${esc(r.t.unit || '')}</span>${hasPlan ? `<b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}%p</b>` : ''}</div>
+      <div class="tm"><span>${r.last ? '최근 실적 ' + fmtDate(r.last) : '실적 없음'}${hasPlan ? ` · 계획 ${pct(r.plan)}` : ''}</span><b style="color:var(--pri)">${nLog ? `일보 ${nLog}건 ›` : ''}</b></div></div>`; }).join('');
   return head + hero + `<div class="sec-h">공종별 실행률 <small class="hint" style="font-weight:400">${toks.length ? `검색 ${list.length}개 / 전체 ${rows.length}개` : `${rows.length}개`}</small><span style="font-weight:400;font-size:13px">${rows.some(r => r.t.plan !== '' && r.t.plan != null) ? '흰 선 = 계획' : ''}</span></div>${tools}<div class="tcards">${cards || '<div class="card"><small class="hint">검색에 맞는 공종이 없어요.</small></div>'}</div>
   <div style="height:10px"></div><small class="hint">실행공종률 = (반입률×반입가중치 + 설치률×설치가중치) ÷ (반입가중치+설치가중치). 전체 공정률 = 공종별 실행률의 전체가중치 가중평균이에요.${Math.abs(o.w - 100) > 0.01 ? ` 가중치 합계 ${fmtN(o.w)}% → 비율로 환산.` : ''} 이번 주는 일요일에 마감, 이번 달은 말일에 마감해서 비교해요.</small>`;
 }
@@ -2184,7 +2217,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '1.9 (2026-12-03)';
+const APP_VER = '1.9.1 (2026-12-03)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -2263,7 +2296,7 @@ function bind() {
       document.querySelectorAll('[data-open]').forEach(el => el.onclick = () => startLog(el.dataset.open));
     }
   }
-  if (state.tab === 'prog') { on('p-goto', () => { state.tab = 'ref'; state.mtab = 'trades'; render(); }); on('p-q', e => { state.pq = e.target.value; const pos = e.target.selectionStart, y = window.scrollY; render(); window.scrollTo(0, y); const q = $('#p-q'); q.focus(); q.setSelectionRange(pos, pos); }, 'input'); on('p-sort', e => { state.psort = e.target.value; const y = window.scrollY; render(); window.scrollTo(0, y); }, 'change'); }
+  if (state.tab === 'prog') { on('p-goto', () => { state.tab = 'ref'; state.mtab = 'trades'; render(); }); on('p-q', e => { state.pq = e.target.value; const pos = e.target.selectionStart, y = window.scrollY; render(); window.scrollTo(0, y); const q = $('#p-q'); q.focus(); q.setSelectionRange(pos, pos); }, 'input'); on('p-sort', e => { state.psort = e.target.value; const y = window.scrollY; render(); window.scrollTo(0, y); }, 'change'); document.querySelectorAll('.tcard[data-tid]').forEach(c => { c.onclick = () => tradeHistory(c.dataset.tid); c.onkeydown = e => { if (e.key === 'Enter') tradeHistory(c.dataset.tid); }; }); }
   if (state.tab === 'ref') {
     document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { state.mtab = b.dataset.mt; mform = null; render(); });
     on('t-csv', e => { if (e.target.files[0]) importTradesCSV(e.target.files[0]); e.target.value = ''; }, 'change'); on('t-tpl', tradesTemplate);
