@@ -424,15 +424,8 @@ async function startLog(id) {
     log = { id: uid(), date: today(), weather: '', crew: '', section: '', progress: '', results: cache.trades.length ? [{ tradeId: '', inQty: '', setQty: '' }] : [], drawing: '', drawingNote: '', special: '', photoIds: [] };
   }
   let restored = false, removed = [];
-  { let d = null; try { d = db ? await dbGet('meta', id ? 'draft-' + id : 'draft') : null; } catch (e) { /* 무시 */ }
-    if (d && d.log) {
-      log = d.log; removed = d.removed || []; restored = !!id;
-      photos.forEach(p => URL.revokeObjectURL(p.url));
-      photos = (d.photos || []).map(p => ({ id: p.id, blob: p.blob, caption: p.caption || '', kind: p.kind || '', url: URL.createObjectURL(p.blob) }));
-      toast(id ? '저장하지 않은 수정 내용을 복구했어요' : '작성 중이던 일보를 복구했어요');
-    } }
   form = { log, isNew: !id, photos, removed, restored };
-  if (id) { const keep = { log: form.log, photos: form.photos }; form.log = JSON.parse(JSON.stringify(log)); ckMigrate(form.log); if (restored) { form.orig = ''; } else form.orig = logSig(); form.log = keep.log; ckMigrate(form.log); } state.ckFac = ''; state.ckInst = ''; state.ckOpen = false; state.lstep = 1;
+  ckMigrate(form.log); form.orig = logSig(); state.ckFac = ''; state.ckInst = ''; state.ckOpen = false; state.lstep = 1;
   state.tab = 'log'; state.sub = 'input';
   render(); window.scrollTo(0, 0);
 }
@@ -771,7 +764,7 @@ function lsumHTML() {
 }
 function lbarHTML() {
   const n = state.lstep || 1;
-  return `<div class="lbar" id="lbar"><button class="btn ghost" id="lb-prev" ${n === 1 ? 'disabled style="opacity:.4"' : ''}>‹ 이전</button><div class="mid">${n} / 4 · 자동 임시저장${n < 4 ? ` · <a href="#" id="lb-save" style="color:var(--pri);font-weight:700">바로 저장</a>` : ''}</div><button class="btn cta" id="lb-next" style="background:var(--acc);color:#1b1205">${n < 4 ? `다음: ${LSTEPS[n].t} ›` : '💾 저장'}</button></div>`;
+  return `<div class="lbar" id="lbar"><button class="btn ghost" id="lb-prev" ${n === 1 ? 'disabled style="opacity:.4"' : ''}>‹ 이전</button><div class="mid">${n} / 4${n < 4 ? ` · <a href="#" id="lb-save" style="color:var(--pri);font-weight:700">바로 저장</a>` : ''}</div><button class="btn cta" id="lb-next" style="background:var(--acc);color:#1b1205">${n < 4 ? `다음: ${LSTEPS[n].t} ›` : '💾 저장'}</button></div>`;
 }
 function goStep(n) {
   collectLog(); state.lstep = Math.max(1, Math.min(4, n));
@@ -817,13 +810,14 @@ function logFormHTML() {
     </div>`)}
   ${lbarHTML()}`;
 }
-async function saveLog() {
+async function saveLog(silent) {
+  silent = silent === true;
   collectLog();
   const l = form.log;
   l.results = (l.results || []).filter(r => r.tradeId || r.inQty || r.setQty);
-  if (l.results.some(r => !r.tradeId)) return toast('수량을 입력한 줄은 공종을 선택해 주세요');
+  if (l.results.some(r => !r.tradeId)) { toast('수량을 입력한 줄은 공종을 선택해 주세요'); return false; }
   ckClean(l);
-  if (!l.progress && !l.special && !l.drawingNote && !l.results.length && !form.photos.length && !l.ckI.length) return toast('내용을 입력해 주세요');
+  if (!l.progress && !l.special && !l.drawingNote && !l.results.length && !form.photos.length && !l.ckI.length) { toast('내용을 입력해 주세요'); return false; }
   try {
     l.photoIds = form.photos.map(p => p.id);
     for (const p of form.photos) await dbPut('photos', { id: p.id, blob: p.blob, caption: p.caption, kind: p.kind, logId: l.id });
@@ -831,14 +825,16 @@ async function saveLog() {
     l.updatedAt = Date.now(); l.createdAt = l.createdAt || l.updatedAt;
     await dbPut('logs', l); await reload();
     try { await dbDel('meta', 'draft'); await dbDel('meta', 'draft-' + l.id); } catch (e) { /* 무시 */ }
-    toast('저장했어요 ✔'); startLog();
-  } catch (e) { toast('저장 실패: ' + e.message); }
+    toast('저장했어요 ✔'); form = null;
+    if (!silent) { state.sub = 'list'; render(); window.scrollTo(0, 0); }
+    return true;
+  } catch (e) { toast('저장 실패: ' + e.message); return false; }
 }
 async function deleteLog() {
   if (!confirm('이 일보를 삭제할까요? 공정률 누계에서도 빠져요. 되돌릴 수 없어요.')) return;
   for (const p of form.log.photoIds || []) await dbDel('photos', p);
   await dbDel('logs', form.log.id); try { await dbDel('meta', 'draft-' + form.log.id); } catch (e) { }
-  await reload(); toast('삭제했어요'); startLog();
+  await reload(); toast('삭제했어요'); form = null; state.sub = 'list'; render();
 }
 
 /* ---------- 일보 목록 ---------- */
@@ -1459,7 +1455,7 @@ function homeHTML() {
   const recent = cache.logs.slice(0, 3).map(l => { const [, lm, ld] = l.date.split('-').map(Number); const tr = (l.results || []).map(r => tradeName(r.tradeId)).filter(Boolean); return `<div class="rl" data-openlog="${esc(l.id)}"><div class="dt">${lm}/${ld}<small>${DOW[new Date(l.date + 'T00:00').getDay()]}</small></div><div class="bd"><b>${l.important ? '⭐ ' : ''}${esc(l.section || (tr[0] || l.trade || '작업일보'))}</b><small>${esc(tr.length ? tr.join(' · ') : (l.progress || '').slice(0, 60) || '내용 없음')}</small></div></div>`; }).join('');
   return `<div class="h-hero"><div class="hx"><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip amb">오늘의 신호</span><span class="chip gry">${m}월 ${d}일 ${DOW[new Date(t + 'T00:00').getDay()]}요일</span></div>
     <div class="ht">${heroT}</div>
-    <div class="hb"><button class="btn cta" data-go="log">📝 ${S.written ? '일보 더 쓰기' : '오늘 일보 쓰기'}</button>${S.newer ? '<button class="btn ghost" data-go="man">📘 편람 확인</button>' : ''}</div></div>
+    <div class="hb"><button class="btn cta" data-go="log-new">📝 ${S.written ? '일보 더 쓰기' : '오늘 일보 쓰기'}</button>${S.newer ? '<button class="btn ghost" data-go="man">📘 편람 확인</button>' : ''}</div></div>
     <div style="flex:none">${CHAR_SVG[heroK]}</div></div>
   <div class="hcards">
     ${card('log', '📝', '작업일보', S.written ? ['작성 완료', 'grn'] : ['작성 전', 'amb'], sceneHTML(S.written ? 'log_on' : 'log_off'), `오늘 · ${m}/${d}`, `누적 ${cache.logs.length}건`)}
@@ -1520,11 +1516,15 @@ function progHTML() {
     <div class="pg-ov"><div style="flex:1;min-width:200px"><span class="chip ${rise > 5e-5 ? 'grn' : 'gry'}" style="${rise > 5e-5 ? '' : 'color:#e5e7eb;background:rgba(255,255,255,.16)'}">${cut === today() ? '오늘' : fmtDate(cut)} ${rise > 5e-5 ? `▲${(rise * 100).toFixed(1)}%p 상승` : '변동 없음'}</span><div class="lab" style="margin-top:6px">실행 공정률 · ${fmtDate(cut)} 기준</div><div class="big">${pct(o.act)}</div></div>
     <div class="pg-st"><div><div class="lab">어제 (${md(B.yd)})</div><b>${pct(oy.act)}</b></div><div><div class="lab">어제 대비</div>${dlt(rise)}</div>
       <div><div class="lab">이번 주 (${md(B.wk)} 일요일 대비)</div>${dlt(o.act - ow.act)}</div><div><div class="lab">이번 달 (${md(B.mb)} 말일 대비)</div>${dlt(o.act - om.act)}</div></div></div></div>`;
-  const cards = rows.map(r => { const hasPlan = r.t.plan !== '' && r.t.plan != null, d = r.rate - r.plan;
+  const toks = (state.pq || '').toLowerCase().split(/\s+/).filter(Boolean), srt = state.psort || '';
+  let list = rows.filter(r => !toks.length || (h => toks.every(k => h.includes(k) || h.replace(/\s+/g, '').includes(k)))([r.t.name, r.t.code, r.t.unit].join(' ').toLowerCase()));
+  if (srt === 'hi') list.sort((a, b) => b.rate - a.rate); else if (srt === 'lo') list.sort((a, b) => a.rate - b.rate); else if (srt === 'recent') list.sort((a, b) => (b.last || '').localeCompare(a.last || ''));
+  const tools = `<div class="row" style="margin-bottom:10px;align-items:center"><input id="p-q" type="search" placeholder="공종 검색 (예: 신호기, 케이블 2.5)" value="${esc(state.pq || '')}" style="flex:3"><select id="p-sort" style="flex:1;min-width:150px">${[['', '기본 순서'], ['hi', '실행률 높은순'], ['lo', '실행률 낮은순'], ['recent', '최근 업데이트순']].map(([v, t]) => `<option value="${v}" ${srt === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
+  const cards = list.map(r => { const hasPlan = r.t.plan !== '' && r.t.plan != null, d = r.rate - r.plan;
     return `<div class="tcard"><div class="tt"><b>${esc(r.t.name)}</b><em>${pct(r.rate)}</em></div><div class="tbar"><i style="width:${Math.min(100, r.rate * 100).toFixed(1)}%"></i>${hasPlan ? `<u style="left:calc(${Math.min(100, r.plan * 100).toFixed(1)}% - 1px)"></u>` : ''}</div>
       <div class="tm"><span>반입 ${fmtN(r.cin)}/${fmtN(r.t.qty)} · 설치 ${fmtN(r.cset)} ${esc(r.t.unit || '')}</span>${hasPlan ? `<b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}%p</b>` : ''}</div>
       <div class="tm"><span>${r.last ? '최근 실적 ' + fmtDate(r.last) : '실적 없음'}</span>${hasPlan ? `<span>계획 ${pct(r.plan)}</span>` : ''}</div></div>`; }).join('');
-  return head + hero + `<div class="sec-h">공종별 실행률<span style="font-weight:400;font-size:13px">${rows.some(r => r.t.plan !== '' && r.t.plan != null) ? '흰 선 = 계획' : ''}</span></div><div class="tcards">${cards}</div>
+  return head + hero + `<div class="sec-h">공종별 실행률 <small class="hint" style="font-weight:400">${toks.length ? `검색 ${list.length}개 / 전체 ${rows.length}개` : `${rows.length}개`}</small><span style="font-weight:400;font-size:13px">${rows.some(r => r.t.plan !== '' && r.t.plan != null) ? '흰 선 = 계획' : ''}</span></div>${tools}<div class="tcards">${cards || '<div class="card"><small class="hint">검색에 맞는 공종이 없어요.</small></div>'}</div>
   <div style="height:10px"></div><small class="hint">실행공종률 = (반입률×반입가중치 + 설치률×설치가중치) ÷ (반입가중치+설치가중치). 전체 공정률 = 공종별 실행률의 전체가중치 가중평균이에요.${Math.abs(o.w - 100) > 0.01 ? ` 가중치 합계 ${fmtN(o.w)}% → 비율로 환산.` : ''} 이번 주는 일요일에 마감, 이번 달은 말일에 마감해서 비교해요.</small>`;
 }
 function tradesHTML() {
@@ -1614,9 +1614,10 @@ function tradesTemplate() {
   dl('공종마스터_양식.csv', csvBlob([['상세ID', '공종명', '단위', '계약수량', '전체가중치(%)', '반입가중치(%)', '설치가중치(%)', '기존반입누계', '기존설치누계', '계획공종률(%)'], ['예) 전기신호_1', '예) 신호케이블', 'm', 1000, 60, 40, 60, 0, 0, 50]]));
 }
 let draftT = null;
-const logSig = () => { const c = JSON.parse(JSON.stringify(form.log)); ckClean(c); delete c.ckI_; return JSON.stringify([c.date, c.weather, c.crew, c.section, c.progress, c.special, c.important, (c.results || []).filter(r => r.tradeId || r.inQty || r.setQty), c.ckI, form.photos.map(p => p.id + p.caption + p.kind)]); };
+const logSig = () => { const c = JSON.parse(JSON.stringify(form.log)); ckClean(c); delete c.ckI_; const t = v => String(v ?? '').trim(); return JSON.stringify([t(c.date), t(c.weather), t(c.crew), t(c.section), t(c.progress), t(c.special), !!c.important, (c.results || []).filter(r => r.tradeId || t(r.inQty) || t(r.setQty)).map(r => [t(r.tradeId), t(r.inQty), t(r.setQty)]), c.ckI || [], form.photos.map(p => p.id + (p.caption || '') + (p.kind || ''))]); };
 const draftKey = () => form.isNew ? 'draft' : 'draft-' + form.log.id;
 async function saveDraft() {
+  return; /* 1.9: 임시저장 사용 안 함 (나갈 때 저장 여부를 물어봄) */
   if (!db || !form) return;
   const l = form.log;
   if (!form.isNew) { try { if (logSig() === form.orig && !form.removed.length) { await dbDel('meta', draftKey()); return; } await dbPut('meta', { k: draftKey(), log: l, removed: form.removed, photos: form.photos.map(p => ({ id: p.id, blob: p.blob, caption: p.caption, kind: p.kind })) }); form.dirty = true; } catch (e) { } return; }
@@ -1626,9 +1627,23 @@ async function saveDraft() {
     else await dbPut('meta', { k: 'draft', log: l, photos: form.photos.map(p => ({ id: p.id, blob: p.blob, caption: p.caption, kind: p.kind })) });
   } catch (e) { /* 임시저장 실패는 무시 */ }
 }
-$('#app').addEventListener('input', () => {
-  if (state.tab === 'log' && state.sub === 'input' && form) { clearTimeout(draftT); draftT = setTimeout(() => { collectLog(); saveDraft(); }, 800); }
-});
+/* 작성 중인 일보를 저장하지 않고 나가려 할 때 묻기 */
+function logDirty() { if (!form || state.tab !== 'log' || state.sub !== 'input' || !$('#f-date')) return false; collectLog(); return logSig() !== form.orig || (form.removed || []).length > 0; }
+function askLeave() {
+  return new Promise(res => {
+    const el = document.createElement('div'); el.className = 'pick'; el.id = 'leavebox';
+    el.innerHTML = `<div class="pick-box" style="margin-top:22vh;max-width:460px;padding:20px"><b style="font-size:19px">저장하지 않은 작업일보가 있어요</b><div class="hint" style="margin:6px 0 16px">이대로 나가면 입력한 내용이 사라져요.</div>
+      <button class="btn block" id="lv-save">💾 저장하고 나가기</button><button class="btn danger block" id="lv-drop" style="margin-top:8px">저장하지 않고 나가기</button><button class="btn ghost block" id="lv-stay" style="margin-top:8px">계속 작성</button></div>`;
+    document.body.appendChild(el);
+    const done = v => { el.remove(); res(v); };
+    $('#lv-save').onclick = () => done('save'); $('#lv-drop').onclick = () => done('drop'); $('#lv-stay').onclick = () => done('stay');
+  });
+}
+async function leaveLogOK() {
+  if (!(state.tab === 'log' && state.sub === 'input' && form)) return true;
+  if (logDirty()) { const a = await askLeave(); if (a === 'stay') return false; if (a === 'save' && !(await saveLog(true))) return false; }
+  form = null; return true;
+}
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   const hadCtrl = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {
@@ -1642,7 +1657,7 @@ function showUpdateBar() {
   const el = document.createElement('div'); el.id = 'updbar';
   el.innerHTML = `<span>✨ 새 버전이 준비됐어요</span><button id="upd-go">지금 적용</button><button id="upd-x" aria-label="닫기">✕</button>`;
   document.body.appendChild(el);
-  $('#upd-go').onclick = async () => { try { if (form) { collectLog(); await saveDraft(); } if (jform) collectJournal(); } catch (e) { } location.reload(); };
+  $('#upd-go').onclick = async () => { try { if (!(await leaveLogOK())) return; if (jform) collectJournal(); } catch (e) { } location.reload(); };
   $('#upd-x').onclick = () => el.remove();
 }
 
@@ -2169,7 +2184,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '1.8 (2026-12-03)';
+const APP_VER = '1.9 (2026-12-03)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -2223,9 +2238,9 @@ function bind() {
     document.querySelectorAll('[data-golist]').forEach(el => el.onclick = () => { state.tab = 'log'; state.sub = 'list'; render(); window.scrollTo(0, 0); });
   }
   if (state.tab === 'log') {
-    document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { collectLog(); state.sub = b.dataset.sub; if (state.sub === 'input' && !form) return startLog(); render(); });
+    document.querySelectorAll('[data-sub]').forEach(b => b.onclick = async () => { const to = b.dataset.sub; if (to === 'input' && state.sub === 'input' && form && form.isNew) return; if (!(await leaveLogOK())) return; state.sub = to; form = null; if (to === 'input') return startLog(); render(); });
     if (state.sub === 'input' && form) {
-      on('f-save', saveLog); on('f-new', () => startLog()); on('f-del', deleteLog);
+      on('f-save', () => saveLog()); on('f-new', async () => { if (await leaveLogOK()) startLog(); }); on('f-del', deleteLog);
       on('f-revert', async () => { if (!confirm('저장하지 않은 수정 내용을 버리고 저장된 일보로 되돌릴까요?')) return; const id = form.log.id; await dbDel('meta', 'draft-' + id); startLog(id); });
       bindChecks();
       on('f-file', async e => {
@@ -2248,7 +2263,7 @@ function bind() {
       document.querySelectorAll('[data-open]').forEach(el => el.onclick = () => startLog(el.dataset.open));
     }
   }
-  if (state.tab === 'prog') on('p-goto', () => { state.tab = 'ref'; state.mtab = 'trades'; render(); });
+  if (state.tab === 'prog') { on('p-goto', () => { state.tab = 'ref'; state.mtab = 'trades'; render(); }); on('p-q', e => { state.pq = e.target.value; const pos = e.target.selectionStart, y = window.scrollY; render(); window.scrollTo(0, y); const q = $('#p-q'); q.focus(); q.setSelectionRange(pos, pos); }, 'input'); on('p-sort', e => { state.psort = e.target.value; const y = window.scrollY; render(); window.scrollTo(0, y); }, 'change'); }
   if (state.tab === 'ref') {
     document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { state.mtab = b.dataset.mt; mform = null; render(); });
     on('t-csv', e => { if (e.target.files[0]) importTradesCSV(e.target.files[0]); e.target.value = ''; }, 'change'); on('t-tpl', tradesTemplate);
@@ -2283,15 +2298,16 @@ function bindPhotoRm() {
     $('#photos').innerHTML = photosHTML(); bindPhotoRm();
   });
 }
-const go = tab => {
-  if (state.tab === 'log' && state.sub === 'input') collectLog();
+const go = async tab => {
+  if (!(await leaveLogOK())) return;
+  let newLog = false; if (tab === 'log-new') { tab = 'log'; newLog = true; }
   if (state.tab === 'journal') collectJournal();
   if (tab !== 'ref') mform = null;
   if (tab !== 'draw') dform = null;
   if (tab !== 'man') hbform = null;
   if (tab === 'journal' && state.tab !== 'journal') { state.ll = 'write'; sform = null; spform = null; tplDraft = null; }
   if (tab === 'ref') state.mtab = 'trades';
-  if (tab === 'log' && state.tab !== 'log') state.sub = 'input';
+  if (tab === 'log') { state.sub = newLog ? 'input' : 'list'; form = null; }
   state.tab = tab; render(); window.scrollTo(0, 0);
 };
 $('#hd-home').onclick = () => go('home');
@@ -2310,6 +2326,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     for (const h of cache.hbs) if (!h.no && h.fname) { const inf = parseHbName(h.fname); if (inf.no && !cache.hbs.some(x => x.no === inf.no)) { Object.assign(h, { no: inf.no, title: inf.title, rev: inf.rev, date: inf.date }); await dbPut('hbs', h); } }
     const gm = await dbGet('meta', 'gdrive'); gdrive = Object.assign({ url: '', key: '', auto: true }, gm ? gm.v : {}); if (!gdrive.key) { gdrive.key = gdKeyNew(); await gdSave(); }
     await loadCharImgs();
+    try { for (const m of await dbAll('meta')) if (m.k === 'draft' || m.k.startsWith('draft-')) await dbDel('meta', m.k); } catch (e) { }
     const tp = await dbGet('meta', 'starTpl'); if (tp && Array.isArray(tp.v) && tp.v.length) starTpl = tp.v;
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   } catch (e) { dbError = e.message || '알 수 없는 오류'; db = null; }
