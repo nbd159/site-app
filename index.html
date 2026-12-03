@@ -898,7 +898,7 @@ async function saveLog(silent) {
   } catch (e) { toast('저장 실패: ' + e.message); return false; }
 }
 async function deleteLog() {
-  if (!confirm('이 일보를 삭제할까요? 공정률 누계에서도 빠져요. 되돌릴 수 없어요.')) return;
+  if (!(await askDelLog(form.log))) return;
   for (const p of form.log.photoIds || []) await dbDel('photos', p);
   await dbDel('logs', form.log.id); try { await dbDel('meta', 'draft-' + form.log.id); } catch (e) { }
   await reload(); toast('삭제했어요'); form = null; state.sub = 'list'; render();
@@ -921,7 +921,7 @@ function listHTML() {
     const names = [...new Set((l.results || []).map(r => tradeName(r.tradeId)))].join(', ') || l.trade || '(공종 없음)';
     const cc = ckCounts(l), ok = cc.ok, ng = cc.ng;
     return `<div class="card item" data-open="${l.id}" ${l.important ? 'style="border-color:var(--warn)"' : ''}>
-    <div class="t">${l.important ? '⭐ ' : ''}${fmtDate(l.date)} <small class="hint">${esc(l.date.slice(0, 4))}</small> · ${esc(names)} ${l.section ? '· ' + esc(l.section) : ''}</div>
+    <div class="t" style="display:flex;gap:8px;align-items:flex-start"><span style="flex:1">${l.important ? '⭐ ' : ''}${fmtDate(l.date)} <small class="hint">${esc(l.date.slice(0, 4))}</small> · ${esc(names)} ${l.section ? '· ' + esc(l.section) : ''}</span><button type="button" class="btn danger sm" data-ldel="${l.id}" aria-label="이 일보 삭제" style="flex:none">🗑 삭제</button></div>
     ${l.progress ? `<div class="m">${esc(l.progress.slice(0, 80))}</div>` : ''}
     ${l.special ? `<div class="m" style="color:var(--tx)">📌 ${esc(l.special.slice(0, 120))}</div>` : ''}
     <div style="margin-top:6px">${crewText(l) ? `<span class="tag">👷 ${esc(crewText(l))}</span>` : ''}${eqText(l) ? `<span class="tag">🚜 ${esc(eqText(l))}</span>` : ''}${(l.entries || []).length ? `<span class="tag">📐 도면 입력 ${l.entries.length}건</span>` : ''}${ok || ng ? `<span class="tag ${ng ? 'bad' : 'ok'}">체크 ✔${ok}${ng ? ' ✖' + ng : ''}</span>` : ''}${ng ? `<div class="m" style="color:var(--bad)">✖ ${esc(ckSummaryText(l, true).slice(0, 120))}</div>` : ''}${l.drawing === 'diff' ? '<span class="tag bad">도면 차이</span>' : ''}${(l.photoIds || []).length ? `<span class="tag">📷 ${l.photoIds.length}</span>` : ''}${l.archived ? `<span class="tag">📦 사진 ${l.archived}장 백업됨</span>` : ''}</div>
@@ -1749,6 +1749,34 @@ async function saveDraft() {
 }
 /* 작성 중인 일보를 저장하지 않고 나가려 할 때 묻기 */
 function logDirty() { if (!form || state.tab !== 'log' || state.sub !== 'input' || !$('#f-date')) return false; collectLog(); return logSig() !== form.orig || (form.removed || []).length > 0; }
+function askDelLog(l) {
+  return new Promise(res => {
+    const res0 = (l.results || []).filter(r => r.tradeId && (num(r.inQty) || num(r.setQty)));
+    const ph = (l.photoIds || []).length, ents = (l.entries || []).length;
+    const el = document.createElement('div'); el.className = 'pick'; el.id = 'ldelbox';
+    el.innerHTML = `<div class="pick-box" style="margin-top:18vh;max-width:480px;padding:20px"><b style="font-size:19px">🗑 이 작업일보를 삭제할까요?</b>
+      <div class="card" style="margin:12px 0 0;padding:12px"><b>${fmtDate(l.date)} <small class="hint">${esc(l.date)}</small></b>
+        ${l.progress ? `<div class="m">${esc(l.progress.slice(0, 60))}</div>` : ''}
+        <div class="m">${res0.length ? res0.map(r => `${esc(tradeName(r.tradeId))} ${num(r.inQty) ? '반입 ' + fmtN(r.inQty) + ' ' : ''}${num(r.setQty) ? '설치 ' + fmtN(r.setQty) : ''}`).join('<br>') : '실적 없음'}</div>
+        <div class="m">${ph ? `📷 사진 ${ph}장` : '사진 없음'}${ents ? ` · 📐 도면 입력 ${ents}건` : ''}</div></div>
+      <div class="hint" style="margin:12px 0 16px;color:var(--bad)">삭제하면 공정률 누계에서도 빠지고, 이 일보의 사진도 함께 지워져요. 되돌릴 수 없어요.</div>
+      <button class="btn danger block" id="ld-ok">삭제하기</button><button class="btn ghost block" id="ld-no" style="margin-top:8px">취소</button></div>`;
+    document.body.appendChild(el);
+    const done = v => { el.remove(); res(v); };
+    $('#ld-ok').onclick = () => done(true); $('#ld-no').onclick = () => done(false);
+    el.addEventListener('click', e => { if (e.target === el) done(false); });
+  });
+}
+async function deleteLogById(id) {
+  const l = cache.logs.find(x => x.id === id); if (!l) return;
+  if (!(await askDelLog(l))) return;
+  try {
+    for (const p of l.photoIds || []) await dbDel('photos', p);
+    await dbDel('logs', id); try { await dbDel('meta', 'draft-' + id); } catch (e) { }
+    if (form && form.log && form.log.id === id) form = null;
+    await reload(); render(); toast('삭제했어요');
+  } catch (e) { toast('삭제 실패: ' + e.message); }
+}
 function askLeave() {
   return new Promise(res => {
     const el = document.createElement('div'); el.className = 'pick'; el.id = 'leavebox';
@@ -2589,7 +2617,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '2.5 (2026-12-04)';
+const APP_VER = '2.5.1 (2026-12-04)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -2672,7 +2700,8 @@ function bind() {
       on('l-imp', e => { state.impOnly = e.target.checked; render(); }, 'change');
       on('l-clear', () => { state.q = ''; state.lFrom = ''; state.lTo = ''; state.impOnly = false; render(); });
       on('l-csv', () => exportLogCSV(true));
-      document.querySelectorAll('[data-open]').forEach(el => el.onclick = () => startLog(el.dataset.open));
+      document.querySelectorAll('[data-open]').forEach(el => el.onclick = e => { if (e.target.closest('[data-ldel]')) return; startLog(el.dataset.open); });
+      document.querySelectorAll('[data-ldel]').forEach(b => b.onclick = e => { e.stopPropagation(); deleteLogById(b.dataset.ldel); });
     }
   }
   if (state.tab === 'prog') { on('p-goto', () => { state.tab = 'ref'; state.mtab = 'trades'; render(); }); on('p-q', e => { state.pq = e.target.value; liveUpdate(); }, 'input'); on('p-sort', e => { state.psort = e.target.value; const y = window.scrollY; render(); window.scrollTo(0, y); }, 'change'); document.querySelectorAll('.tcard[data-tid]').forEach(c => { c.onclick = () => tradeHistory(c.dataset.tid); c.onkeydown = e => { if (e.key === 'Enter') tradeHistory(c.dataset.tid); }; }); }
