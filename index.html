@@ -55,6 +55,9 @@ nav button.on{color:var(--pri);font-weight:700}
 .btab th,.btab td{border-bottom:1px solid var(--line);padding:7px 5px;text-align:right;vertical-align:middle;white-space:nowrap}.btab th{font-size:12px;color:var(--sub);font-weight:700;background:var(--bg);position:sticky;top:0}
 .btab .l{text-align:left;white-space:normal;min-width:120px}.btab tr.err td{background:color-mix(in srgb,var(--bad) 7%,transparent)}.btab input.bin{width:84px;min-height:38px;padding:4px 6px;text-align:right;margin:0}.btab input[data-bmmemo]{min-height:34px;margin-top:4px;font-size:13px}
 .bad{color:var(--bad);font-weight:700}
+.btab tr.tfirst td{border-top:2px solid var(--line)}.btab tr.evrow td{background:var(--bg);padding:6px 8px}
+.evg{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:2px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.evg small{color:var(--sub)}
+.evbox{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13px}.evbox input[type=date]{width:150px;min-height:34px;margin:0;padding:2px 6px;font-size:13px}.evbox input[type=text]{flex:1;min-width:160px;min-height:34px;margin:0;font-size:13px}.evbox .chk{font-size:13px}
 .lcard .lc-h{display:flex;gap:10px;align-items:flex-start}.lcard .lc-main{flex:1;min-width:0}
 .lcard .lc-d{font-size:15px;font-weight:700;color:var(--acc)}.lcard .lc-d small{color:var(--sub);font-weight:400;font-size:12px}
 .lcard .lc-t{font-size:19px;font-weight:700;line-height:1.35;margin:2px 0 4px;color:var(--tx);word-break:keep-all;overflow-wrap:anywhere}
@@ -2549,8 +2552,9 @@ function bindRptSet() {
   }, 'change');
 }
 
-/* ====================== 기성 연계 (협력사 매달 · 도급 3개월 · 개산급 상계) ====================== */
+/* ====================== 기성 연계 (협력사 매달 · 도급 3개월 · 개산급 상계) — 반입/설치 분리 ====================== */
 let bill = null, billT = null;
+const BK = [['in', '반입'], ['set', '설치']];
 const BILL0 = () => ({ contracts: [{ id: 'c0', name: '원계약 (A2)' }, { id: 'c1', name: '추가계약 (장하)' }], qty: {}, subs: [], mains: [], updatedAt: 0 });
 async function billLoad() { try { const m = await dbGet('meta', 'bill'); bill = m && m.v ? m.v : BILL0(); } catch (e) { bill = BILL0(); } }
 function billSaveSoon() { bill.updatedAt = Date.now(); clearTimeout(billT); billT = setTimeout(() => dbPut('meta', { k: 'bill', v: bill }).catch(() => { }), 300); }
@@ -2564,42 +2568,48 @@ function cq(tid) {
   return o;
 }
 const cqSum = tid => r6(Object.values(cq(tid)).reduce((a, b) => a + b, 0));
-/* 기준일까지 시공(설치) 누계 */
-function setCum(tid, d) { const t = tradeById(tid) || {}; let s = num(t.prevSet); for (const l of cache.logs) if (l.date <= d) for (const r of l.results || []) if (r.tradeId === tid) s += num(r.setQty); return r6(s); }
+/* 기준일까지 시공 누계 (반입 / 설치) */
+function doneCum(tid, d, k) { const t = tradeById(tid) || {}; let s = num(k === 'in' ? t.prevIn : t.prevSet); for (const l of cache.logs) if (l.date <= d) for (const r of l.results || []) if (r.tradeId === tid) s += num(k === 'in' ? r.inQty : r.setQty); return r6(s); }
+/* 협력사 신청 한 줄 (예전 숫자만 저장된 형식도 읽음) */
+function ln(s, tid) { const v = (s.lines || {})[tid]; if (v == null) return { in: 0, set: 0 }; if (typeof v !== 'object') return { in: 0, set: bN(v) }; return v; }
+const lnV = (s, tid, k) => bN(ln(s, tid)[k]);
 const subsSorted = () => bill.subs.slice().sort((a, b) => a.no - b.no);
 const mainsSorted = () => bill.mains.slice().sort((a, b) => a.no - b.no);
-function subCum(tid, uptoNo, inclusive) { let s = 0; for (const r of bill.subs) if (inclusive ? r.no <= uptoNo : r.no < uptoNo) s += bN((r.lines || {})[tid]); return r6(s); }
+function subCum(tid, uptoNo, inclusive, k) { let s = 0; for (const r of bill.subs) if (inclusive ? r.no <= uptoNo : r.no < uptoNo) s += lnV(r, tid, k); return r6(s); }
 const subInMain = id => bill.mains.find(m => (m.subIds || []).includes(id));
-/* 도급 회차 계산 */
+function evMiss(s, tid) { const l = ln(s, tid), etc = (l.evEtc || '').trim(), o = []; if (bN(l.in) && !l.evIn && !etc) o.push('반입'); if (bN(l.set) && !l.evSet && !etc) o.push('설치'); return o; }
+/* 도급 배분 (반입·설치 각각, 같은 계약수량 기준) */
+function alc(m, tid, k) { const a = (m.alloc || {})[tid] || {}; if (a.in || a.set) return a[k] || {}; return k === 'set' ? a : {}; }
 function mainCalc(m) {
   const ms = mainsSorted(), idx = ms.findIndex(x => x.id === m.id), prev = ms.slice(0, idx);
-  const incl = new Set(); for (const x of ms.slice(0, idx + 1)) for (const s of x.subIds || []) incl.add(s);
-  const prevIncl = new Set(); for (const x of prev) for (const s of x.subIds || []) prevIncl.add(s);
+  const incl = new Set(), prevIncl = new Set();
+  for (const x of ms.slice(0, idx + 1)) for (const s of x.subIds || []) incl.add(s);
+  for (const x of prev) for (const s of x.subIds || []) prevIncl.add(s);
   const rows = [];
   for (const t of cache.trades) {
-    let C = 0, C0 = 0; for (const s of bill.subs) { const v = bN((s.lines || {})[t.id]); if (incl.has(s.id)) C += v; if (prevIncl.has(s.id)) C0 += v; }
-    const q = cq(t.id), prevCum = {}; bill.contracts.forEach(c => prevCum[c.id] = 0);
-    for (const x of prev) { const a = (x.alloc || {})[t.id] || {}; for (const c of bill.contracts) prevCum[c.id] = r6(prevCum[c.id] + bN(a[c.id])); }
-    const any = C || C0 || Object.values(q).some(v => v < 0 && m.kind === 'final') || Object.values(prevCum).some(Boolean);
-    if (!any) continue;
-    // 자동 목표 누계: 원계약 먼저 → 다음 계약 (양수만), 넘치면 마지막 양수 계약. 개산급이면 감(−)은 계약수량 그대로, 그만큼 양수 쪽을 더 채움
-    const target = {}; bill.contracts.forEach(c => target[c.id] = 0);
-    const pos = bill.contracts.filter(c => q[c.id] > 0), neg = bill.contracts.filter(c => q[c.id] < 0);
-    let rem = C; if (m.kind === 'final') { for (const c of neg) { target[c.id] = q[c.id]; rem -= q[c.id]; } }
-    for (const c of pos) { const take = Math.max(0, Math.min(rem, q[c.id])); target[c.id] = r6(take); rem = r6(rem - take); }
-    if (rem > 0) target[(pos[pos.length - 1] || bill.contracts[0]).id] += rem;
-    const auto = {}; bill.contracts.forEach(c => auto[c.id] = r6(target[c.id] - prevCum[c.id]));
-    const man = ((m.manual || {})[t.id]) || null, now = {};
-    bill.contracts.forEach(c => now[c.id] = m.locked ? bN(((m.alloc || {})[t.id] || {})[c.id]) : man && man.v && man.v[c.id] != null ? bN(man.v[c.id]) : auto[c.id]);
-    const cum = {}; bill.contracts.forEach(c => cum[c.id] = r6(prevCum[c.id] + now[c.id]));
-    const dC = r6(C - C0), sumNow = r6(Object.values(now).reduce((a, b) => a + b, 0));
-    const pend = r6(neg.reduce((a, c) => a + (q[c.id] - cum[c.id]), 0));   // 상계 대기 (음수)
-    const errs = [];
-    if (Math.abs(sumNow - dC) > 1e-6) errs.push(`도급 합계 ${fmtN(sumNow)} ≠ 협력사 ${fmtN(dC)}`);
-    for (const c of pos) if (cum[c.id] > q[c.id] + 1e-6) errs.push(`${c.name} 계약 초과`);
-    if (m.kind === 'final' && Math.abs(pend) > 1e-6) errs.push('상계 남음');
-    if (m.kind === 'final' && Math.abs(C - cqSum(t.id)) > 1e-6) errs.push(`협력사 누계 ${fmtN(C)} ≠ 계약 합계 ${fmtN(cqSum(t.id))}`);
-    rows.push({ t, q, C, C0, dC, now, auto, cum, prevCum, pend, man, errs });
+    const q = cq(t.id), pos = bill.contracts.filter(c => q[c.id] > 0), neg = bill.contracts.filter(c => q[c.id] < 0);
+    for (const [k, kl] of BK) {
+      let C = 0, C0 = 0; for (const s of bill.subs) { const v = lnV(s, t.id, k); if (incl.has(s.id)) C += v; if (prevIncl.has(s.id)) C0 += v; }
+      C = r6(C); C0 = r6(C0);
+      const prevCum = {}; bill.contracts.forEach(c => prevCum[c.id] = 0);
+      for (const x of prev) { const a = alc(x, t.id, k); for (const c of bill.contracts) prevCum[c.id] = r6(prevCum[c.id] + bN(a[c.id])); }
+      if (!C && !C0 && !Object.values(prevCum).some(Boolean)) continue;
+      const target = {}; bill.contracts.forEach(c => target[c.id] = 0);
+      let rem = C; if (m.kind === 'final') for (const c of neg) { target[c.id] = q[c.id]; rem -= q[c.id]; }
+      for (const c of pos) { const take = Math.max(0, Math.min(rem, q[c.id])); target[c.id] = r6(take); rem = r6(rem - take); }
+      if (rem > 0) { const last = (pos[pos.length - 1] || bill.contracts[0]).id; target[last] = r6(target[last] + rem); }
+      const auto = {}; bill.contracts.forEach(c => auto[c.id] = r6(target[c.id] - prevCum[c.id]));
+      const mm = (m.manual || {})[t.id], man = mm && mm.v && mm.v[k] ? mm : null, now = {};
+      bill.contracts.forEach(c => now[c.id] = m.locked ? bN(alc(m, t.id, k)[c.id]) : man && man.v[k][c.id] != null ? bN(man.v[k][c.id]) : auto[c.id]);
+      const cum = {}; bill.contracts.forEach(c => cum[c.id] = r6(prevCum[c.id] + now[c.id]));
+      const dC = r6(C - C0), sumNow = r6(Object.values(now).reduce((a, b) => a + b, 0));
+      const pend = r6(neg.reduce((a, c) => a + (q[c.id] - cum[c.id]), 0)), errs = [];
+      if (Math.abs(sumNow - dC) > 1e-6) errs.push(`도급 합계 ${fmtN(sumNow)} ≠ 협력사 ${fmtN(dC)}`);
+      for (const c of pos) if (cum[c.id] > q[c.id] + 1e-6) errs.push(`${c.name} 계약 초과`);
+      if (m.kind === 'final' && Math.abs(pend) > 1e-6) errs.push('상계 남음');
+      if (m.kind === 'final' && Math.abs(C - cqSum(t.id)) > 1e-6) errs.push(`협력사 ${kl} 누계 ${fmtN(C)} ≠ 계약 합계 ${fmtN(cqSum(t.id))}`);
+      rows.push({ t, k, kl, q, C, C0, dC, now, auto, cum, prevCum, pend, man, errs });
+    }
   }
   return rows;
 }
@@ -2612,33 +2622,42 @@ function billHTML() {
   if (!cache.trades.length) return head + '<div class="card">공종이 없어요. 공정률 → 공종마스터에서 먼저 불러와 주세요.</div>';
   return head + ({ sub: bSubHTML, main: bMainHTML, ctr: bCtrHTML, led: bLedHTML }[bs])();
 }
+const simTag = x => x && x.sim ? '<span class="tag">🧪 시뮬레이션</span>' : '';
 /* 협력사 회차 */
 function bSubHTML() {
   const ed = state.bedit && bill.subs.find(s => s.id === state.bedit);
   if (ed) return bSubEditHTML(ed);
-  const list = subsSorted().reverse();
   return `<div class="card"><div class="kv" style="margin:0"><b>협력사 기성 회차</b><button class="btn sm" id="bs-new">＋ 새 회차</button></div>
-    <small class="hint">협력사가 신청한 수량을 그대로 넣어요. 시공 누계보다 많이 신청하면 확정이 막혀요.</small></div>
-  ${list.map(s => { const n = Object.values(s.lines || {}).filter(v => bN(v)).length, mi = subInMain(s.id);
+    <small class="hint">협력사가 신청한 반입·설치 수량을 그대로 넣어요. 시공 누계보다 많으면 확정이 막히고, 증빙 체크가 없는 공종은 🟠로 표시돼요.</small></div>
+  ${subsSorted().reverse().map(s => { const tids = cache.trades.filter(t => lnV(s, t.id, 'in') || lnV(s, t.id, 'set')), mi = subInMain(s.id), miss = tids.filter(t => evMiss(s, t.id).length).length;
     return `<div class="card item" data-bsopen="${s.id}"><div class="t">${s.no}회차 · ${fmtDate(s.date)} <small class="hint">${esc(s.date)}</small></div>
-      <div class="m">${n}개 공종 신청${s.docNo ? ` · 📄 ${esc(s.docNo)}` : ''}${s.memo ? ' · ' + esc(s.memo) : ''}</div>
-      <div style="margin-top:6px">${s.locked ? '<span class="tag ok">확정</span>' : '<span class="tag">작성 중</span>'}${mi ? `<span class="tag">도급 ${mi.no}회차${mi.kind === 'final' ? '(개산급)' : ''} 포함</span>` : s.locked ? '<span class="tag star">도급 대기</span>' : ''}${s.docFile ? '<span class="tag">📎 서명 문서</span>' : s.locked ? '<span class="tag bad">서명 문서 없음</span>' : ''}</div></div>`; }).join('') || '<div class="card hint">아직 회차가 없어요. 「＋ 새 회차」로 시작하세요.</div>'}`;
+      <div class="m">${tids.length}개 공종 신청${s.memo ? ' · ' + esc(s.memo) : ''}</div>
+      <div style="margin-top:6px">${s.locked ? '<span class="tag ok">확정</span>' : '<span class="tag">작성 중</span>'}${mi ? `<span class="tag">도급 ${mi.no}회차${mi.kind === 'final' ? '(개산급)' : ''} 포함</span>` : s.locked ? '<span class="tag star">도급 대기</span>' : ''}${miss ? `<span class="tag bad">🟠 증빙 없음 ${miss}</span>` : tids.length ? '<span class="tag ok">증빙 ✔</span>' : ''}${simTag(s)}</div></div>`; }).join('') || '<div class="card hint">아직 회차가 없어요. 「＋ 새 회차」로 시작하거나, 계약 수량 탭에서 시뮬레이션 데이터를 넣어 보세요.</div>'}`;
+}
+function bChk(s, tid) {
+  const o = [];
+  for (const [k, kl] of BK) { const after = r6(subCum(tid, s.no, false, k) + lnV(s, tid, k)); if (after > doneCum(tid, s.date, k) + 1e-6) o.push(`<div class="bad">🔴 ${kl} 시공 초과</div>`); }
+  const miss = evMiss(s, tid); if (miss.length) o.push(`<div style="color:var(--warn);font-weight:700">🟠 ${miss.join('·')} 증빙 없음</div>`);
+  return o.join('') || (lnV(s, tid, 'in') || lnV(s, tid, 'set') ? '✔' : '');
 }
 function bSubEditHTML(s) {
-  const L = s.locked, rows = cache.trades.map(t => {
-    const sc = setCum(t.id, s.date), prev = subCum(t.id, s.no, false), v = bN((s.lines || {})[t.id]), after = r6(prev + v), bad = after > sc + 1e-6;
-    if (L && !v) return '';
-    return `<tr data-tid="${t.id}"><td class="l">${esc(t.name)}<br><small class="hint">${esc(t.code || '')} · ${esc(t.unit || '')}</small></td><td>${bF(sc)}</td><td>${bF(prev)}</td>
-      <td>${L ? `<b>${bF(v)}</b>` : `<input class="bin" data-bsl="${t.id}" type="number" inputmode="decimal" value="${v || ''}" placeholder="0">`}</td>
-      <td class="aft">${bF(after)}</td><td class="chk">${bad ? '<span class="bad">🔴 시공 초과</span>' : v ? '✔' : ''}</td></tr>`;
+  const L = s.locked;
+  const rows = cache.trades.map(t => {
+    const l = ln(s, t.id), has = bN(l.in) || bN(l.set); if (L && !has) return '';
+    const cell = k => { const dc = doneCum(t.id, s.date, k), pv = subCum(t.id, s.no, false, k), v = bN(l[k]);
+      return `<td><small class="hint">${bF(dc)} / ${bF(pv)}</small></td><td>${L ? `<b>${bF(v)}</b>` : `<input class="bin" data-bsl="${t.id}:${k}" type="number" inputmode="decimal" value="${v || ''}" placeholder="0">`}</td>`; };
+    const ev = L ? `<span>${l.evIn ? '☑' : '☐'} 반입결과${l.evInDate ? ` (${esc(l.evInDate)} 제출)` : ''} · ${l.evSet ? '☑' : '☐'} 설치검측${l.evSetDate ? ` (${esc(l.evSetDate)} 제출)` : ''}${l.evEtc ? ` · 기타: ${esc(l.evEtc)}` : ''}</span>`
+      : `<span class="evg"><label class="chk" style="margin:0"><input type="checkbox" data-bse="${t.id}:evIn" ${l.evIn ? 'checked' : ''}> 반입결과</label><small>제출일</small><input type="date" data-bse="${t.id}:evInDate" value="${l.evInDate || ''}" title="반입보고서 제출일"></span>
+         <span class="evg"><label class="chk" style="margin:0"><input type="checkbox" data-bse="${t.id}:evSet" ${l.evSet ? 'checked' : ''}> 설치검측</label><small>제출일</small><input type="date" data-bse="${t.id}:evSetDate" value="${l.evSetDate || ''}" title="설치보고서 제출일"></span>
+         <input type="text" data-bse="${t.id}:evEtc" value="${esc(l.evEtc || '')}" placeholder="기타 증빙 (직접 작성)">`;
+    return `<tr data-tid="${t.id}" class="tfirst"><td class="l">${esc(t.name)}<br><small class="hint">${esc(t.code || '')} · ${esc(t.unit || '')}</small></td>${cell('in')}${cell('set')}<td class="bck l">${bChk(s, t.id)}</td></tr>
+      <tr class="evrow" data-evtid="${t.id}" ${has || L ? '' : 'hidden'}><td colspan="6" class="l"><div class="evbox"><b>📑 증빙</b> ${ev}</div></td></tr>`;
   }).join('');
-  return `<div class="card"><div class="kv" style="margin:0"><b>협력사 ${s.no}회차</b><button class="btn ghost sm" id="bs-back">← 목록</button></div>
-    <div class="row" style="margin-top:6px"><div><label style="margin-top:0">기준일</label><input id="bs-date" type="date" value="${s.date}" ${L ? 'disabled' : ''}></div><div><label style="margin-top:0">메모</label><input id="bs-memo" type="text" value="${esc(s.memo || '')}" ${L ? 'disabled' : ''}></div></div>
-    <div class="row"><div><label>감리 서명 공문 번호</label><input id="bs-docno" type="text" value="${esc(s.docNo || '')}" placeholder="예: 감리-2026-123"></div><div><label>발행일</label><input id="bs-docdate" type="date" value="${s.docDate || ''}"></div></div>
-    <div class="btns" style="margin-top:8px"><label class="btn ghost sm">📎 서명 문서 ${s.docFile ? '교체' : '첨부'}<input id="bs-docfile" type="file" accept="application/pdf,image/*" style="display:none"></label>${s.docFile ? `<button class="btn ghost sm" id="bs-docopen">📄 ${esc(s.docFile.name)}</button>` : ''}</div></div>
+  return `<div class="card"><div class="kv" style="margin:0"><b>협력사 ${s.no}회차 ${simTag(s)}</b><button class="btn ghost sm" id="bs-back">← 목록</button></div>
+    <div class="row" style="margin-top:6px"><div><label style="margin-top:0">기준일</label><input id="bs-date" type="date" value="${s.date}" ${L ? 'disabled' : ''}></div><div><label style="margin-top:0">메모</label><input id="bs-memo" type="text" value="${esc(s.memo || '')}" ${L ? 'disabled' : ''}></div></div></div>
   <div class="card"><div class="kv" style="margin:0"><b>공종별 신청 수량</b>${L ? '' : '<button class="btn ghost sm" id="bs-fill">시공 누계까지 채우기</button>'}</div>
-    <small class="hint">시공 누계 = ${fmtDate(s.date)}까지 작업일보 설치 누계 · 신청 후 누계가 시공 누계를 넘으면 🔴</small>
-    <div class="bwrap"><table class="btab"><thead><tr><th class="l">공종</th><th>시공 누계</th><th>기신청 누계</th><th>이번 신청</th><th>신청 후 누계</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <small class="hint">작은 글씨 = ${fmtDate(s.date)}까지 시공 누계 / 기신청 누계 · 수량을 넣으면 아래에 증빙 칸이 열려요</small>
+    <div class="bwrap"><table class="btab"><thead><tr><th class="l">공종</th><th>반입 시공/기신청</th><th>반입 이번</th><th>설치 시공/기신청</th><th>설치 이번</th><th class="l">확인</th></tr></thead><tbody>${rows}</tbody></table></div></div>
   <div class="btns">${L ? (subInMain(s.id) ? '<small class="hint">도급 회차에 포함되어 확정을 취소할 수 없어요.</small>' : '<button class="btn ghost" id="bs-unlock">확정 취소</button>') : '<button class="btn" id="bs-lock">✔ 회차 확정</button><button class="btn danger" id="bs-del">🗑 삭제</button>'}</div>`;
 }
 /* 도급 회차 */
@@ -2646,103 +2665,145 @@ function bMainHTML() {
   const ed = state.bedit && bill.mains.find(m => m.id === state.bedit);
   if (ed) return bMainEditHTML(ed);
   const wait = subsSorted().filter(s => s.locked && !subInMain(s.id)), done = bill.mains.some(m => m.kind === 'final' && m.locked);
-  return `<div class="card"><b>도급 기성 회차</b> <small class="hint">확정된 협력사 회차를 묶어서 원계약 → 추가계약 순서로 나눠요</small>
+  return `<div class="card"><b>도급 기성 회차</b> <small class="hint">확정된 협력사 회차를 묶어서 반입·설치를 각각 원계약 → 추가계약 순서로 나눠요</small>
     <div class="m" style="margin:6px 0">도급 대기 중인 협력사 회차: <b>${wait.length ? wait.map(s => s.no + '회').join(', ') : '없음'}</b></div>
-    <div class="btns">${done ? '<span class="tag ok">개산급 확정 완료</span>' : `<button class="btn" id="bm-new" ${wait.length ? '' : 'disabled'}>＋ 도급 회차 만들기</button><button class="btn ghost" id="bm-final">🏁 개산급(최종) 회차 만들기</button>`}</div></div>
-  ${mainsSorted().reverse().map(m => { const rs = mainCalc(m), e = rs.filter(r => r.errs.length).length;
+    <div class="btns">${done ? '<span class="tag ok">개산급 확정 완료</span>' : `<button class="btn" id="bm-new">＋ 도급 회차 만들기</button><button class="btn ghost" id="bm-final">🏁 개산급(최종) 회차 만들기</button>`}</div></div>
+  ${mainsSorted().reverse().map(m => { const rs = mainCalc(m), e = new Set(rs.filter(r => r.errs.length).map(r => r.t.id)).size;
     return `<div class="card item" data-bmopen="${m.id}"><div class="t">도급 ${m.no}회차${m.kind === 'final' ? ' · 🏁 개산급' : ''} · ${fmtDate(m.date)}</div>
-      <div class="m">협력사 ${(m.subIds || []).map(id => (bill.subs.find(s => s.id === id) || {}).no + '회').join(', ') || '-'} 포함 · ${rs.length}개 공종</div>
+      <div class="m">협력사 ${(m.subIds || []).map(id => (bill.subs.find(s => s.id === id) || {}).no + '회').join(', ') || '-'} 포함 · ${new Set(rs.map(r => r.t.id)).size}개 공종</div>
       <div style="margin-top:6px">${m.locked ? '<span class="tag ok">확정</span>' : '<span class="tag">작성 중</span>'}${e ? `<span class="tag bad">🔴 확인 ${e}건</span>` : ''}</div></div>`; }).join('') || '<div class="card hint">아직 도급 회차가 없어요.</div>'}`;
 }
 function bMainEditHTML(m) {
-  const rs = mainCalc(m), C = bill.contracts, L = m.locked, errN = rs.filter(r => r.errs.length).length;
-  const tot = k => r6(rs.reduce((a, r) => a + r[k], 0));
+  const rs = mainCalc(m), C = bill.contracts, L = m.locked, errN = new Set(rs.filter(r => r.errs.length).map(r => r.t.id)).size;
+  const dsum = k => fmtN(r6(rs.filter(r => r.k === k).reduce((a, r) => a + r.dC, 0)));
+  let lastT = '';
   return `<div class="card"><div class="kv" style="margin:0"><b>도급 ${m.no}회차${m.kind === 'final' ? ' · 🏁 개산급(최종)' : ''}</b><button class="btn ghost sm" id="bs-back">← 목록</button></div>
     <div class="row" style="margin-top:6px"><div><label style="margin-top:0">기준일</label><input id="bm-date" type="date" value="${m.date}" ${L ? 'disabled' : ''}></div><div><label style="margin-top:0">메모</label><input id="bm-memo" type="text" value="${esc(m.memo || '')}" ${L ? 'disabled' : ''}></div></div>
-    <div class="m" style="margin-top:6px">포함한 협력사 회차: <b>${(m.subIds || []).map(id => (bill.subs.find(s => s.id === id) || {}).no + '회').join(', ') || '없음'}</b> · 이번 협력사 증가 합계 <b>${fmtN(tot('dC'))}</b></div>
-    ${m.kind === 'final' ? '<div class="hint" style="margin-top:6px">개산급: 추가계약 감(−) 물량을 상계해서 <b>계약마다 100%</b>가 되도록 계산해요.</div>' : ''}
-    ${errN ? `<div class="banner" style="margin-top:8px">🔴 확인이 필요한 공종 ${errN}건 — 확정 전에 고쳐 주세요</div>` : ''}</div>
+    <div class="m" style="margin-top:6px">포함한 협력사 회차: <b>${(m.subIds || []).map(id => (bill.subs.find(s => s.id === id) || {}).no + '회').join(', ') || '없음'}</b> · 이번 협력사 증가 반입 <b>${dsum('in')}</b> / 설치 <b>${dsum('set')}</b></div>
+    ${m.kind === 'final' ? '<div class="hint" style="margin-top:6px">개산급: 추가계약 감(−) 물량을 상계해서 반입·설치 모두 <b>계약마다 100%</b>가 되도록 계산해요.</div>' : ''}
+    ${errN ? `<div class="banner" style="margin-top:8px">🔴 확인이 필요한 공종 ${errN}개 — 확정 전에 고쳐 주세요</div>` : ''}</div>
   <div class="card"><b>공종별 배분</b> <small class="hint">${L ? '확정된 회차예요' : '숫자를 고치면 직접 조정(사유 필수)으로 바뀌어요'}</small>
-    <div class="bwrap"><table class="btab"><thead><tr><th class="l">공종</th><th>협력사 이번</th>${C.map(c => `<th>${esc(c.name)}<br><small>이번</small></th>`).join('')}${C.map(c => `<th>${esc(c.name)}<br><small>누계 / 계약</small></th>`).join('')}<th>상계 대기</th><th class="l">확인</th></tr></thead><tbody>
-    ${rs.map(r => `<tr data-tid="${r.t.id}" class="${r.errs.length ? 'err' : ''}"><td class="l">${esc(r.t.name)}<br><small class="hint">${esc(r.t.unit || '')}</small></td><td><b>${bF(r.dC)}</b></td>
-      ${C.map(c => `<td>${L ? bF(r.now[c.id]) : `<input class="bin" data-bma="${r.t.id}:${c.id}" type="number" inputmode="decimal" value="${r.now[c.id]}" style="${r.man ? 'border-color:var(--warn)' : ''}">`}</td>`).join('')}
+    <div class="bwrap"><table class="btab"><thead><tr><th class="l">공종</th><th>구분</th><th>협력사 이번</th>${C.map(c => `<th>${esc(c.name)}<br><small>이번</small></th>`).join('')}${C.map(c => `<th>${esc(c.name)}<br><small>누계 / 계약</small></th>`).join('')}<th>상계 대기</th><th class="l">확인</th></tr></thead><tbody>
+    ${rs.map(r => { const first = r.t.id !== lastT; lastT = r.t.id; const mm = (m.manual || {})[r.t.id];
+      return `<tr class="${r.errs.length ? 'err' : ''} ${first ? 'tfirst' : ''}"><td class="l">${first ? `${esc(r.t.name)}<br><small class="hint">${esc(r.t.unit || '')}</small>` : ''}</td><td>${r.kl}</td><td><b>${bF(r.dC)}</b></td>
+      ${C.map(c => `<td>${L ? bF(r.now[c.id]) : `<input class="bin" data-bma="${r.t.id}:${r.k}:${c.id}" type="number" inputmode="decimal" value="${r.now[c.id]}" style="${r.man ? 'border-color:var(--warn)' : ''}">`}</td>`).join('')}
       ${C.map(c => `<td>${bF(r.cum[c.id])} <small class="hint">/ ${bF(r.q[c.id])}</small></td>`).join('')}
       <td>${r.pend ? `<span style="color:var(--warn)">${bF(r.pend)}</span>` : '-'}</td>
-      <td class="l">${r.errs.map(e => `<div class="bad">🔴 ${esc(e)}</div>`).join('')}${r.man ? `<div>✏️ 직접 조정${L ? '' : ` <button class="btn ghost sm" data-bmauto="${r.t.id}">자동으로</button>`}<br>${L ? `<small>${esc(r.man.memo || '')}</small>` : `<input data-bmmemo="${r.t.id}" type="text" placeholder="조정 사유 (필수)" value="${esc(r.man.memo || '')}">`}</div>` : ''}${!r.errs.length && !r.man ? '✔' : ''}</td></tr>`).join('') || `<tr><td class="l hint" colspan="${3 + C.length * 2}">포함된 협력사 신청이 없어요</td></tr>`}
+      <td class="l">${r.errs.map(e => `<div class="bad">🔴 ${esc(e)}</div>`).join('')}${r.man ? `<div>✏️ 직접 조정${L ? '' : ` <button class="btn ghost sm" data-bmauto="${r.t.id}:${r.k}">자동으로</button>`}</div>` : ''}${!r.errs.length && !r.man ? '✔' : ''}
+      ${first && mm && Object.keys(mm.v || {}).length ? (L ? `<small>사유: ${esc(mm.memo || '')}</small>` : `<input data-bmmemo="${r.t.id}" type="text" placeholder="조정 사유 (필수)" value="${esc(mm.memo || '')}">`) : ''}</td></tr>`; }).join('') || `<tr><td class="l hint" colspan="${5 + C.length * 2}">포함된 협력사 신청이 없어요</td></tr>`}
     </tbody></table></div></div>
   <div class="btns">${L ? (mainsSorted().slice(-1)[0].id === m.id ? '<button class="btn ghost" id="bm-unlock">확정 취소</button>' : '<small class="hint">뒤 회차가 있어서 확정을 취소할 수 없어요.</small>') : '<button class="btn" id="bm-lock">✔ 도급 회차 확정</button><button class="btn danger" id="bm-del">🗑 삭제</button>'}<button class="btn ghost" id="bm-csv">📤 이 회차 CSV</button></div>`;
 }
 /* 계약 수량 */
 function bCtrHTML() {
-  const C = bill.contracts, used = c => bill.mains.some(m => m.locked && Object.values(m.alloc || {}).some(a => bN(a[c.id])));
-  return `<div class="card"><b>계약 차수</b> <small class="hint">배분 순서 = 왼쪽부터 (원계약 먼저). 변경계약이 생기면 오른쪽에 추가하세요.</small>
+  const C = bill.contracts, used = c => bill.mains.some(m => m.locked && Object.keys(m.alloc || {}).some(tid => BK.some(([k]) => bN(alc(m, tid, k)[c.id]))));
+  const sim = bill.subs.some(s => s.sim);
+  return `<div class="card" style="border:2px dashed var(--acc)"><b>🧪 시뮬레이션</b> <small class="hint">지금 공종과 작업일보로 상황별 예시를 만들어요: 원계약만 / 장하 증(+) / 장하 감(−) / 장하 전용 · 협력사 3개 회차(증빙 일부 빠짐)</small>
+    <div class="btns" style="margin-top:8px">${sim ? '<button class="btn danger" id="bsim-del">🧹 시뮬레이션 지우기 (원래대로)</button>' : '<button class="btn" id="bsim-add">🧪 시뮬레이션 데이터 넣기</button>'}</div></div>
+  <div class="card"><b>계약 차수</b> <small class="hint">배분 순서 = 왼쪽부터 (원계약 먼저). 변경계약이 생기면 오른쪽에 추가하세요.</small>
     <div style="margin-top:8px">${C.map((c, i) => `<span class="tag">${i + 1}. ${esc(c.name)}${c.from ? ` · 도급 ${c.from}회부터` : ''}${i > 1 && !used(c) ? ` <a href="#" data-bcdel="${c.id}">✕</a>` : ''}</span>`).join('')}</div>
     <div class="row" style="margin-top:8px"><input id="bc-name" type="text" placeholder="새 계약 이름 (예: 1차 변경계약)"><button class="btn ghost sm" id="bc-add" style="flex:none">＋ 계약 추가</button></div>
     <div class="btns"><button class="btn ghost sm" id="bc-csv">📤 CSV 내보내기</button><label class="btn ghost sm">📥 CSV 불러오기<input id="bc-imp" type="file" accept=".csv,text/csv" style="display:none"></label></div>
-    <small class="hint">CSV 열: 상세ID, 공종명, 단위, ${C.map(c => esc(c.name)).join(', ')} · 감 물량은 −로. 각 계약 합계가 공정률 계약수량과 같아야 해요.</small></div>
+    <small class="hint">CSV 열: 상세ID, 공종명, 단위, ${C.map(c => esc(c.name)).join(', ')} · 감 물량은 −로. 각 계약 합계가 공정률 계약수량과 같아야 해요. 반입·설치 모두 이 수량 기준이에요.</small></div>
   <div class="card"><div class="bwrap"><table class="btab"><thead><tr><th class="l">공종</th><th>공정률<br>계약수량</th>${C.map(c => `<th>${esc(c.name)}</th>`).join('')}<th>합계 확인</th></tr></thead><tbody>
     ${cache.trades.map(t => { const q = cq(t.id), s = cqSum(t.id), ok = Math.abs(s - bN(t.qty)) < 1e-6;
-      return `<tr data-tid="${t.id}"><td class="l">${esc(t.name)}<br><small class="hint">${esc(t.code || '')} · ${esc(t.unit || '')}</small></td><td>${bF(t.qty)}</td>${C.map(c => `<td><input class="bin" data-bcq="${t.id}:${c.id}" type="number" inputmode="decimal" value="${q[c.id]}"></td>`).join('')}<td class="chk">${ok ? '✔' : `<span class="bad">🔴 ${fmtN(s)}</span>`}</td></tr>`; }).join('')}
+      return `<tr data-tid="${t.id}"><td class="l">${esc(t.name)}<br><small class="hint">${esc(t.code || '')} · ${esc(t.unit || '')}</small></td><td>${bF(t.qty)}</td>${C.map(c => `<td><input class="bin" data-bcq="${t.id}:${c.id}" type="number" inputmode="decimal" value="${q[c.id]}"></td>`).join('')}<td class="bck">${ok ? '✔' : `<span class="bad">🔴 ${fmtN(s)}</span>`}</td></tr>`; }).join('')}
   </tbody></table></div></div>`;
 }
 /* 대조표 · 이력 · 상계 장부 */
 function bLed() {
-  const C = bill.contracts, d = today(), ms = mainsSorted().filter(m => m.locked), last = ms.slice(-1)[0];
-  return cache.trades.map(t => {
-    const q = cq(t.id), sc = setCum(t.id, d), sub = subCum(t.id, 1e9, true), cum = {}; C.forEach(c => cum[c.id] = 0);
-    for (const m of ms) { const a = (m.alloc || {})[t.id] || {}; C.forEach(c => cum[c.id] = r6(cum[c.id] + bN(a[c.id]))); }
+  const C = bill.contracts, d = today(), ms = mainsSorted().filter(m => m.locked), out = [];
+  for (const t of cache.trades) for (const [k, kl] of BK) {
+    const q = cq(t.id), dc = doneCum(t.id, d, k), sub = subCum(t.id, 1e9, true, k), cum = {}; C.forEach(c => cum[c.id] = 0);
+    for (const m of ms) { const a = alc(m, t.id, k); C.forEach(c => cum[c.id] = r6(cum[c.id] + bN(a[c.id]))); }
+    if (!dc && !sub && !Object.values(cum).some(Boolean)) continue;
     const main = r6(Object.values(cum).reduce((a, b) => a + b, 0)), neg = C.filter(c => q[c.id] < 0), pend = r6(neg.reduce((a, c) => a + q[c.id] - cum[c.id], 0));
-    return { t, q, sc, sub, cum, main, wait: r6(sub - main), pend, unclaimed: r6(sc - sub) };
-  });
+    out.push({ t, k, kl, q, dc, sub, cum, main, wait: r6(sub - main), pend, unclaimed: r6(dc - sub) });
+  }
+  return out;
 }
 function bLedHTML() {
   const C = bill.contracts, rows = bLed(), ms = mainsSorted();
-  const offs = []; for (const m of ms) if (m.locked && m.snap) for (const [tid, p] of Object.entries(m.snap)) if (p.neg) offs.push({ m, tid, ...p });
+  const offs = []; for (const m of ms) if (m.locked && m.snap) for (const [tid, p] of Object.entries(m.snap)) for (const [k, kl] of BK) { const x = p[k] || (k === 'set' && p.neg != null ? p : null); if (x && x.neg) offs.push({ m, tid, kl, ...x }); }
+  let lastT = '';
   return `<div class="card"><div class="kv" style="margin:0"><b>대조표 (오늘 기준)</b><button class="btn ghost sm" id="bl-csv">📤 대조표 CSV</button></div>
-    <small class="hint">시공 누계 → 협력사 신청 누계 → 도급 누계(계약별) 흐름과 남은 수량을 한눈에</small>
-    <div class="bwrap"><table class="btab"><thead><tr><th class="l">공종</th>${C.map(c => `<th>${esc(c.name)}<br><small>계약</small></th>`).join('')}<th>시공 누계</th><th>협력사 신청</th><th>미신청</th>${C.map(c => `<th>${esc(c.name)}<br><small>도급 누계</small></th>`).join('')}<th>도급 대기</th><th>상계 대기</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td class="l">${esc(r.t.name)}<br><small class="hint">${esc(r.t.unit || '')}</small></td>${C.map(c => `<td>${bF(r.q[c.id])}</td>`).join('')}<td>${bF(r.sc)}</td><td>${bF(r.sub)}${r.sub > r.sc + 1e-6 ? ' <span class="bad">🔴</span>' : ''}</td><td>${bF(r.unclaimed)}</td>${C.map(c => `<td>${bF(r.cum[c.id])}</td>`).join('')}<td>${bF(r.wait)}</td><td>${r.pend ? `<span style="color:var(--warn)">${bF(r.pend)}</span>` : '-'}</td></tr>`).join('')}
+    <small class="hint">시공 누계 → 협력사 신청 누계 → 도급 누계(계약별) 흐름과 남은 수량 · 반입/설치 따로</small>
+    <div class="bwrap"><table class="btab"><thead><tr><th class="l">공종</th><th>구분</th>${C.map(c => `<th>${esc(c.name)}<br><small>계약</small></th>`).join('')}<th>시공 누계</th><th>협력사 신청</th><th>미신청</th>${C.map(c => `<th>${esc(c.name)}<br><small>도급 누계</small></th>`).join('')}<th>도급 대기</th><th>상계 대기</th></tr></thead><tbody>
+    ${rows.map(r => { const first = r.t.id !== lastT; lastT = r.t.id; return `<tr class="${first ? 'tfirst' : ''}"><td class="l">${first ? `${esc(r.t.name)}<br><small class="hint">${esc(r.t.unit || '')}</small>` : ''}</td><td>${r.kl}</td>${C.map(c => `<td>${first ? bF(r.q[c.id]) : ''}</td>`).join('')}<td>${bF(r.dc)}</td><td>${bF(r.sub)}${r.sub > r.dc + 1e-6 ? ' <span class="bad">🔴</span>' : ''}</td><td>${bF(r.unclaimed)}</td>${C.map(c => `<td>${bF(r.cum[c.id])}</td>`).join('')}<td>${bF(r.wait)}</td><td>${r.pend ? `<span style="color:var(--warn)">${bF(r.pend)}</span>` : '-'}</td></tr>`; }).join('') || `<tr><td class="l hint" colspan="${7 + C.length * 2}">아직 시공·신청 기록이 없어요</td></tr>`}
     </tbody></table></div></div>
-  <div class="card"><b>상계 장부</b> <small class="hint">도급 회차를 확정할 때마다 감(−) 물량의 상계 대기를 기록해요</small>
-    <div class="bwrap"><table class="btab"><thead><tr><th class="l">도급 회차</th><th class="l">공종</th><th>감 물량</th><th>상계 대기 누계</th><th class="l">처리</th></tr></thead><tbody>
-    ${offs.map(o => `<tr><td class="l">${o.m.no}회${o.m.kind === 'final' ? ' 🏁' : ''} · ${esc(o.m.date)}</td><td class="l">${esc(tradeName(o.tid))}</td><td>${bF(o.neg)}</td><td>${bF(o.pend)}</td><td class="l">${o.done ? '✅ 상계 완료' : '대기'}</td></tr>`).join('') || '<tr><td class="l hint" colspan="5">아직 기록이 없어요</td></tr>'}
+  <div class="card"><b>상계 장부</b> <small class="hint">도급 회차를 확정할 때마다 감(−) 물량의 상계 대기를 반입·설치 따로 기록해요</small>
+    <div class="bwrap"><table class="btab"><thead><tr><th class="l">도급 회차</th><th class="l">공종</th><th>구분</th><th>감 물량</th><th>상계 대기 누계</th><th class="l">처리</th></tr></thead><tbody>
+    ${offs.map(o => `<tr><td class="l">${o.m.no}회${o.m.kind === 'final' ? ' 🏁' : ''} · ${esc(o.m.date)}</td><td class="l">${esc(tradeName(o.tid))}</td><td>${o.kl}</td><td>${bF(o.neg)}</td><td>${bF(o.pend)}</td><td class="l">${o.done ? '✅ 상계 완료' : '대기'}</td></tr>`).join('') || '<tr><td class="l hint" colspan="6">아직 기록이 없어요</td></tr>'}
     </tbody></table></div></div>
   <div class="card"><b>회차 이력</b>
-    ${[...bill.subs.map(s => ({ d: s.date, t: `협력사 ${s.no}회 · ${Object.values(s.lines || {}).filter(v => bN(v)).length}개 공종${s.docNo ? ' · ' + s.docNo : ''}`, k: s.locked ? '확정' : '작성 중' })), ...bill.mains.map(m => ({ d: m.date, t: `도급 ${m.no}회${m.kind === 'final' ? ' (개산급)' : ''} · 협력사 ${(m.subIds || []).length}개 회차 포함`, k: m.locked ? '확정' : '작성 중' }))].sort((a, b) => a.d < b.d ? 1 : -1).map(h => `<div class="kv" style="margin:6px 0"><span>${fmtDate(h.d)} ${esc(h.t)}</span><span class="tag">${h.k}</span></div>`).join('') || '<div class="hint">없음</div>'}</div>`;
+    ${[...bill.subs.map(s => ({ d: s.date, t: `협력사 ${s.no}회 · ${cache.trades.filter(t => lnV(s, t.id, 'in') || lnV(s, t.id, 'set')).length}개 공종`, k: s.locked ? '확정' : '작성 중', sim: s.sim })), ...bill.mains.map(m => ({ d: m.date, t: `도급 ${m.no}회${m.kind === 'final' ? ' (개산급)' : ''} · 협력사 ${(m.subIds || []).length}개 회차 포함`, k: m.locked ? '확정' : '작성 중', sim: m.sim }))].sort((a, b) => a.d < b.d ? 1 : -1).map(h => `<div class="kv" style="margin:6px 0"><span>${fmtDate(h.d)} ${esc(h.t)}${h.sim ? ' 🧪' : ''}</span><span class="tag">${h.k}</span></div>`).join('') || '<div class="hint">없음</div>'}</div>`;
+}
+/* ---------- 시뮬레이션 데이터 ---------- */
+async function billSimAdd() {
+  const ts = cache.trades.filter(t => bN(t.qty) > 0); if (!ts.length) return toast('계약수량이 있는 공종이 없어요');
+  bill.simBackup = { qty: JSON.parse(JSON.stringify(bill.qty)) };
+  ts.forEach((t, i) => { const q = bN(t.qty), sc = i % 4; let a = q, b = 0;
+    if (sc === 1) { a = Math.round(q * 0.8); b = r6(q - a); } else if (sc === 2) { a = Math.round(q * 1.2) || q + 1; b = r6(q - a); } else if (sc === 3) { a = 0; b = q; }
+    bill.qty[t.id] = { c0: a, c1: b }; });
+  // 협력사 회차: 작업일보가 있는 달의 말일 기준 최대 3개 (마지막 회차는 작성 중으로 남김)
+  const months = [...new Set(cache.logs.map(l => l.date.slice(0, 7)))].sort().slice(-3);
+  let made = 0;
+  if (months.length) {
+    const startNo = (Math.max(0, ...bill.subs.map(s => s.no)) || 0);
+    months.forEach((ym, i) => {
+      const [y, mo] = ym.split('-').map(Number), end = ymd(new Date(y, mo, 0)), d = end > today() ? today() : end, last = i === months.length - 1;
+      const s = { id: uid(), no: startNo + i + 1, date: d, lines: {}, locked: !last, sim: true, memo: '시뮬레이션', createdAt: Date.now() };
+      bill.subs.push(s);
+      cache.trades.forEach((t, j) => {
+        const l = {}; for (const [k] of BK) { const rem = r6(doneCum(t.id, d, k) - subCum(t.id, s.no, false, k)); if (rem > 0) l[k] = last ? rem : r6(Math.floor(rem * 0.9 * 100) / 100); }
+        if (!l.in && !l.set) return;
+        if (j % 3 !== 2) { if (l.in) { l.evIn = true; l.evInDate = d; } if (l.set) { l.evSet = true; l.evSetDate = d; } } else if (j % 6 === 5) l.evEtc = '감리 확인 대기';
+        s.lines[t.id] = l;
+      });
+      made++;
+    });
+  }
+  await billSaveNow(); state.bs = 'sub'; state.bedit = null; render();
+  toast(`🧪 계약 수량을 상황별로 넣었어요${made ? ` · 협력사 ${made}개 회차 생성 (마지막은 작성 중)` : ' · 작업일보 실적이 없어 회차는 만들지 않았어요'}`);
+}
+async function billSimDel() {
+  if (!confirm('시뮬레이션으로 만든 회차와 계약 수량을 지우고 원래대로 돌릴까요?')) return;
+  const ids = new Set(bill.subs.filter(s => s.sim).map(s => s.id));
+  bill.mains = bill.mains.filter(m => !(m.subIds || []).some(id => ids.has(id)) && !m.sim);
+  bill.subs = bill.subs.filter(s => !s.sim);
+  if (bill.simBackup) { bill.qty = bill.simBackup.qty || {}; delete bill.simBackup; }
+  await billSaveNow(); render(); toast('시뮬레이션을 지웠어요');
 }
 /* ---------- 동작 ---------- */
-function bRowSub(tr, s) {
-  const tid = tr.dataset.tid, sc = setCum(tid, s.date), prev = subCum(tid, s.no, false), v = bN((s.lines || {})[tid]), after = r6(prev + v);
-  tr.querySelector('.aft').textContent = bF(after); tr.querySelector('.chk').innerHTML = after > sc + 1e-6 ? '<span class="bad">🔴 시공 초과</span>' : v ? '✔' : '';
-}
 function bindBill() {
   if (!bill) return;
   const on3 = (id, fn, ev = 'click') => { const e = $('#' + id); if (e) e['on' + ev] = fn; };
   document.querySelectorAll('[data-bs]').forEach(b => b.onclick = () => { state.bs = b.dataset.bs; state.bedit = null; render(); window.scrollTo(0, 0); });
   on3('bs-back', () => { state.bedit = null; render(); });
+  on3('bsim-add', billSimAdd); on3('bsim-del', billSimDel);
   // 협력사
   on3('bs-new', async () => { const no = (Math.max(0, ...bill.subs.map(s => s.no)) || 0) + 1, s = { id: uid(), no, date: today(), lines: {}, locked: false, createdAt: Date.now() }; bill.subs.push(s); await billSaveNow(); state.bedit = s.id; render(); });
   document.querySelectorAll('[data-bsopen]').forEach(b => b.onclick = () => { state.bedit = b.dataset.bsopen; render(); window.scrollTo(0, 0); });
   const s = state.bs === 'sub' && state.bedit && bill.subs.find(x => x.id === state.bedit);
   if (s) {
+    const line = tid => { s.lines = s.lines || {}; let l = s.lines[tid]; if (l == null || typeof l !== 'object') l = s.lines[tid] = { in: 0, set: bN(l) }; return l; };
+    const refresh = tid => { const tr = document.querySelector(`tr[data-tid="${tid}"]`), ev = document.querySelector(`tr[data-evtid="${tid}"]`); if (tr) tr.querySelector('.bck').innerHTML = bChk(s, tid); if (ev) ev.hidden = !(lnV(s, tid, 'in') || lnV(s, tid, 'set')); };
     on3('bs-date', e => { s.date = e.target.value || s.date; billSaveSoon(); render(); }, 'change');
     on3('bs-memo', e => { s.memo = e.target.value; billSaveSoon(); }, 'input');
-    on3('bs-docno', e => { s.docNo = e.target.value; billSaveSoon(); }, 'input');
-    on3('bs-docdate', e => { s.docDate = e.target.value; billSaveSoon(); }, 'change');
-    on3('bs-docfile', async e => { const f = e.target.files[0]; if (!f) return; await dbPut('meta', { k: 'bdoc-' + s.id, blob: f, name: f.name }); s.docFile = { name: f.name }; await billSaveNow(); toast('서명 문서를 첨부했어요'); render(); }, 'change');
-    on3('bs-docopen', async () => { const m = await dbGet('meta', 'bdoc-' + s.id); if (m && m.blob) dl(m.name || 'document', m.blob); });
-    document.querySelectorAll('[data-bsl]').forEach(i => i.oninput = () => { s.lines = s.lines || {}; s.lines[i.dataset.bsl] = i.value; billSaveSoon(); bRowSub(i.closest('tr'), s); });
-    on3('bs-fill', () => { for (const t of cache.trades) { const r = r6(setCum(t.id, s.date) - subCum(t.id, s.no, false)); if (r > 0) s.lines[t.id] = r; } billSaveSoon(); render(); toast('시공 누계까지 채웠어요 (협력사가 전부 신청한 경우)'); });
+    document.querySelectorAll('[data-bsl]').forEach(i => i.oninput = () => { const [tid, k] = i.dataset.bsl.split(':'); line(tid)[k] = i.value; billSaveSoon(); refresh(tid); });
+    document.querySelectorAll('[data-bse]').forEach(i => { const [tid, f] = i.dataset.bse.split(':'); const h = () => { line(tid)[f] = i.type === 'checkbox' ? i.checked : i.value; billSaveSoon(); refresh(tid); }; i.oninput = h; i.onchange = h; });
+    on3('bs-fill', () => { for (const t of cache.trades) for (const [k] of BK) { const r = r6(doneCum(t.id, s.date, k) - subCum(t.id, s.no, false, k)); if (r > 0) line(t.id)[k] = r; } billSaveSoon(); render(); toast('시공 누계까지 채웠어요 (협력사가 전부 신청한 경우)'); });
     on3('bs-lock', async () => {
-      const bad = cache.trades.filter(t => subCum(t.id, s.no, false) + bN((s.lines || {})[t.id]) > setCum(t.id, s.date) + 1e-6);
+      const bad = cache.trades.filter(t => BK.some(([k]) => subCum(t.id, s.no, false, k) + lnV(s, t.id, k) > doneCum(t.id, s.date, k) + 1e-6));
       if (bad.length) return toast(`🔴 시공 누계보다 많이 신청한 공종 ${bad.length}개 — 확정할 수 없어요`);
-      if (!Object.values(s.lines || {}).some(v => bN(v))) return toast('신청 수량이 없어요');
+      if (!cache.trades.some(t => lnV(s, t.id, 'in') || lnV(s, t.id, 'set'))) return toast('신청 수량이 없어요');
       if (bill.subs.some(x => x.no < s.no && !x.locked)) return toast('앞 회차를 먼저 확정해 주세요');
-      if (!s.docFile && !confirm('감리 서명 문서가 아직 없어요. 그래도 확정할까요?')) return;
+      const miss = cache.trades.filter(t => evMiss(s, t.id).length);
+      if (miss.length && !confirm(`증빙 체크가 없는 공종이 ${miss.length}개 있어요:\n${miss.slice(0, 6).map(t => '· ' + t.name).join('\n')}${miss.length > 6 ? '\n…' : ''}\n그래도 확정할까요?`)) return;
       s.locked = true; await billSaveNow(); toast(`협력사 ${s.no}회차 확정`); render();
     });
     on3('bs-unlock', async () => { if (bill.subs.some(x => x.no > s.no && x.locked)) return toast('뒤 회차를 먼저 확정 취소해 주세요'); s.locked = false; await billSaveNow(); render(); });
-    on3('bs-del', async () => { if (!confirm(`협력사 ${s.no}회차를 삭제할까요?`)) return; bill.subs = bill.subs.filter(x => x.id !== s.id); try { await dbDel('meta', 'bdoc-' + s.id); } catch (e) { } await billSaveNow(); state.bedit = null; render(); });
+    on3('bs-del', async () => { if (!confirm(`협력사 ${s.no}회차를 삭제할까요?`)) return; bill.subs = bill.subs.filter(x => x.id !== s.id); await billSaveNow(); state.bedit = null; render(); });
   }
   // 도급
   const newMain = async kind => {
@@ -2751,7 +2812,7 @@ function bindBill() {
     if (kind === 'final' && bill.subs.some(x => !x.locked)) return toast('작성 중인 협력사 회차가 있어요. 먼저 확정해 주세요');
     if (kind !== 'final' && !wait.length) return toast('도급에 넣을 확정된 협력사 회차가 없어요');
     if (kind === 'final' && !confirm('개산급(최종) 회차를 만들까요? 감 물량을 상계해서 계약마다 100%로 맞춰요.')) return;
-    const no = (Math.max(0, ...bill.mains.map(m => m.no)) || 0) + 1, m = { id: uid(), no, kind: kind || 'normal', date: today(), subIds: wait.map(x => x.id), manual: {}, locked: false };
+    const no = (Math.max(0, ...bill.mains.map(m => m.no)) || 0) + 1, m = { id: uid(), no, kind: kind || 'normal', date: today(), subIds: wait.map(x => x.id), manual: {}, locked: false, sim: wait.some(x => x.sim) };
     bill.mains.push(m); await billSaveNow(); state.bedit = m.id; render();
   };
   on3('bm-new', () => newMain('normal')); on3('bm-final', () => newMain('final'));
@@ -2761,29 +2822,30 @@ function bindBill() {
     on3('bm-date', e => { m.date = e.target.value || m.date; billSaveSoon(); }, 'change');
     on3('bm-memo', e => { m.memo = e.target.value; billSaveSoon(); }, 'input');
     document.querySelectorAll('[data-bma]').forEach(i => i.onchange = () => {
-      const [tid, cid] = i.dataset.bma.split(':'), r = mainCalc(m).find(x => x.t.id === tid); if (!r) return;
-      const v = Object.assign({}, r.now); v[cid] = bN(i.value); m.manual = m.manual || {}; m.manual[tid] = { v, memo: (m.manual[tid] || {}).memo || '' }; billSaveSoon(); render();
+      const [tid, k, cid] = i.dataset.bma.split(':'), r = mainCalc(m).find(x => x.t.id === tid && x.k === k); if (!r) return;
+      m.manual = m.manual || {}; const mm = m.manual[tid] = m.manual[tid] || { v: {}, memo: '' }; mm.v[k] = Object.assign({}, r.now); mm.v[k][cid] = bN(i.value); billSaveSoon(); render();
     });
     document.querySelectorAll('[data-bmmemo]').forEach(i => i.oninput = () => { const x = m.manual[i.dataset.bmmemo]; if (x) { x.memo = i.value; billSaveSoon(); } });
-    document.querySelectorAll('[data-bmauto]').forEach(b => b.onclick = () => { delete m.manual[b.dataset.bmauto]; billSaveSoon(); render(); });
+    document.querySelectorAll('[data-bmauto]').forEach(b => b.onclick = () => { const [tid, k] = b.dataset.bmauto.split(':'), mm = m.manual[tid]; if (mm) { delete mm.v[k]; if (!Object.keys(mm.v).length) delete m.manual[tid]; } billSaveSoon(); render(); });
     on3('bm-lock', async () => {
-      const rs = mainCalc(m), e = rs.filter(r => r.errs.length), nm = rs.filter(r => r.man && !(r.man.memo || '').trim());
-      if (e.length) return toast(`🔴 확인이 필요한 공종 ${e.length}건 — 고친 뒤 확정하세요`);
+      const rs = mainCalc(m), e = rs.filter(r => r.errs.length), nm = Object.entries(m.manual || {}).filter(([, x]) => Object.keys(x.v || {}).length && !(x.memo || '').trim());
+      if (e.length) return toast(`🔴 확인이 필요한 공종이 있어요 — 고친 뒤 확정하세요`);
       if (nm.length) return toast('직접 조정한 공종에 사유를 적어 주세요');
       m.alloc = {}; m.snap = {};
-      for (const r of rs) { m.alloc[r.t.id] = Object.assign({}, r.now); const neg = r6(bill.contracts.reduce((a, c) => a + Math.min(0, r.q[c.id]), 0)); m.snap[r.t.id] = { C: r.C, neg, pend: r.pend, done: !!neg && Math.abs(r.pend) < 1e-6 }; }
-      // 감 물량이 있는데 이번 회차에 협력사 신청이 없던 공종도 상계 장부에 남김
-      for (const t of cache.trades) if (!m.snap[t.id]) { const q = cq(t.id), neg = r6(bill.contracts.reduce((a, c) => a + Math.min(0, q[c.id]), 0)); if (neg) m.snap[t.id] = { C: 0, neg, pend: neg, done: false }; }
+      for (const t of cache.trades) { const q = cq(t.id), neg = r6(bill.contracts.reduce((a, c) => a + Math.min(0, q[c.id]), 0));
+        for (const [k] of BK) { const r = rs.find(x => x.t.id === t.id && x.k === k);
+          if (r) { (m.alloc[t.id] = m.alloc[t.id] || {})[k] = Object.assign({}, r.now); }
+          if (neg) { const pend = r ? r.pend : neg - 0; (m.snap[t.id] = m.snap[t.id] || {})[k] = { C: r ? r.C : 0, neg, pend: r ? r.pend : pend, done: !!r && Math.abs(r.pend) < 1e-6 }; } } }
       m.locked = true; await billSaveNow(); toast(`도급 ${m.no}회차 확정`); render();
     });
     on3('bm-unlock', async () => { if (!confirm('확정을 취소할까요?')) return; m.locked = false; await billSaveNow(); render(); });
     on3('bm-del', async () => { if (!confirm(`도급 ${m.no}회차를 삭제할까요? 포함된 협력사 회차는 다시 「도급 대기」가 돼요.`)) return; bill.mains = bill.mains.filter(x => x.id !== m.id); await billSaveNow(); state.bedit = null; render(); });
-    on3('bm-csv', () => { const C = bill.contracts, rs = mainCalc(m); dl(`도급${m.no}회차${m.kind === 'final' ? '_개산급' : ''}_${m.date}.csv`, csvBlob([['상세ID', '공종명', '단위', '협력사 이번', ...C.map(c => c.name + ' 이번'), ...C.map(c => c.name + ' 누계'), ...C.map(c => c.name + ' 계약'), '상계 대기', '조정 사유'], ...rs.map(r => [r.t.code || '', r.t.name, r.t.unit || '', r.dC, ...C.map(c => r.now[c.id]), ...C.map(c => r.cum[c.id]), ...C.map(c => r.q[c.id]), r.pend, r.man ? r.man.memo || '' : ''])])); });
+    on3('bm-csv', () => { const C = bill.contracts, rs = mainCalc(m); dl(`도급${m.no}회차${m.kind === 'final' ? '_개산급' : ''}_${m.date}.csv`, csvBlob([['상세ID', '공종명', '단위', '구분', '협력사 이번', ...C.map(c => c.name + ' 이번'), ...C.map(c => c.name + ' 누계'), ...C.map(c => c.name + ' 계약'), '상계 대기', '조정 사유'], ...rs.map(r => [r.t.code || '', r.t.name, r.t.unit || '', r.kl, r.dC, ...C.map(c => r.now[c.id]), ...C.map(c => r.cum[c.id]), ...C.map(c => r.q[c.id]), r.pend, r.man ? r.man.memo || '' : ''])])); });
   }
   // 계약 수량
   document.querySelectorAll('[data-bcq]').forEach(i => i.oninput = () => {
     const [tid, cid] = i.dataset.bcq.split(':'); bill.qty[tid] = Object.assign(cq(tid), bill.qty[tid] || {}); bill.qty[tid][cid] = i.value; billSaveSoon();
-    const t = tradeById(tid), s = cqSum(tid), ok = Math.abs(s - bN(t.qty)) < 1e-6; i.closest('tr').querySelector('.chk').innerHTML = ok ? '✔' : `<span class="bad">🔴 ${fmtN(s)}</span>`;
+    const t = tradeById(tid), sm = cqSum(tid), ok = Math.abs(sm - bN(t.qty)) < 1e-6; i.closest('tr').querySelector('.bck').innerHTML = ok ? '✔' : `<span class="bad">🔴 ${fmtN(sm)}</span>`;
   });
   on3('bc-add', async () => { const n = ($('#bc-name').value || '').trim(); if (!n) return toast('계약 이름을 넣어 주세요'); const id = 'c' + (Math.max(...bill.contracts.map(c => +c.id.slice(1))) + 1); bill.contracts.push({ id, name: n, from: (Math.max(0, ...bill.mains.map(m => m.no)) || 0) + 1 }); await billSaveNow(); toast('계약을 추가했어요. 공종별 수량을 넣어 주세요'); render(); });
   document.querySelectorAll('[data-bcdel]').forEach(a => a.onclick = async e => { e.preventDefault(); if (!confirm('이 계약 열을 지울까요?')) return; const id = a.dataset.bcdel; bill.contracts = bill.contracts.filter(c => c.id !== id); for (const q of Object.values(bill.qty)) delete q[id]; await billSaveNow(); render(); });
@@ -2798,7 +2860,7 @@ function bindBill() {
       await billSaveNow(); toast(`계약 수량 ${n}개 공종 불러옴${miss ? ` · 못 찾은 공종 ${miss}개` : ''}`); render();
     } catch (err) { toast('불러오기 실패: ' + err.message); }
   }, 'change');
-  on3('bl-csv', () => { const C = bill.contracts; dl(`기성대조표_${today()}.csv`, csvBlob([['상세ID', '공종명', '단위', ...C.map(c => c.name + ' 계약'), '시공 누계', '협력사 신청 누계', '미신청', ...C.map(c => c.name + ' 도급 누계'), '도급 대기', '상계 대기'], ...bLed().map(r => [r.t.code || '', r.t.name, r.t.unit || '', ...C.map(c => r.q[c.id]), r.sc, r.sub, r.unclaimed, ...C.map(c => r.cum[c.id]), r.wait, r.pend])])); });
+  on3('bl-csv', () => { const C = bill.contracts; dl(`기성대조표_${today()}.csv`, csvBlob([['상세ID', '공종명', '단위', '구분', ...C.map(c => c.name + ' 계약'), '시공 누계', '협력사 신청 누계', '미신청', ...C.map(c => c.name + ' 도급 누계'), '도급 대기', '상계 대기'], ...bLed().map(r => [r.t.code || '', r.t.name, r.t.unit || '', r.kl, ...C.map(c => r.q[c.id]), r.dc, r.sub, r.unclaimed, ...C.map(c => r.cum[c.id]), r.wait, r.pend])])); });
 }
 
 /* 도면 실적 입력 → 그날 작업일보 합계 */
@@ -3407,7 +3469,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '3.0 (2026-12-05)';
+const APP_VER = '3.1 (2026-12-05)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
