@@ -47,6 +47,10 @@ nav button.on{color:var(--pri);font-weight:700}
 .item{cursor:pointer}
 .item .t{font-weight:700}
 .item .m{font-size:14px;color:var(--sub);margin-top:2px}
+.rp-g{margin-top:12px}.rp-gh{font-size:14px;margin-bottom:6px}.rp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.rpph{position:relative;border-radius:10px;overflow:hidden;border:3px solid transparent;background:var(--bg);cursor:pointer;aspect-ratio:4/3}.rpph img{width:100%;height:100%;object-fit:cover;display:block}
+.rpph.on{border-color:var(--acc)}.rpph .no{position:absolute;top:6px;left:6px;min-width:28px;height:28px;border-radius:99px;background:var(--acc);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px}.rpph:not(.on) .no{display:none}
+.rpph .k{position:absolute;left:6px;right:6px;bottom:6px;min-height:34px;border-radius:8px;border:0;background:rgba(0,0,0,.72);color:#fff;font-size:14px;font-weight:600}.rpph .k0{position:absolute;left:6px;bottom:6px;font-size:11px;background:rgba(0,0,0,.55);color:#fff;padding:2px 6px;border-radius:6px}
 .lcard .lc-h{display:flex;gap:10px;align-items:flex-start}.lcard .lc-main{flex:1;min-width:0}
 .lcard .lc-d{font-size:15px;font-weight:700;color:var(--acc)}.lcard .lc-d small{color:var(--sub);font-weight:400;font-size:12px}
 .lcard .lc-t{font-size:19px;font-weight:700;line-height:1.35;margin:2px 0 4px;color:var(--tx);word-break:keep-all;overflow-wrap:anywhere}
@@ -914,7 +918,7 @@ function listHTML() {
   const q = state.q.toLowerCase(), toks = q.split(/\s+/).filter(Boolean);
   const rows = cache.logs.filter(l => (!state.impOnly || l.important) && (!state.lFrom || l.date >= state.lFrom) && (!state.lTo || l.date <= state.lTo) && (!toks.length || (h => toks.every(k => h.includes(k)))([l.date, l.trade, l.section, l.eqEtc, l.progress, l.drawingNote, l.special, (l.results || []).map(r => tradeName(r.tradeId)).join(' '), ckSummaryText(l)].join(' ').toLowerCase())));
   const nImp = cache.logs.filter(l => l.important).length;
-  return `<h2>일보 목록 <small class="hint">(${rows.length}건)</small></h2>
+  return `<div class="kv" style="margin:0"><h2 style="margin:0">일보 목록 <small class="hint">(${rows.length}건)</small></h2><button class="btn sm" data-sub="report">📄 보고서 만들기</button></div>
   <input id="q" type="search" placeholder="공종, 구간, 특이사항, 체크리스트 메모 검색" value="${esc(state.q)}" style="margin-bottom:10px"><div id="live">
   <div class="row" style="margin-bottom:12px;align-items:flex-end">
     <div><label style="margin-top:0">시작일</label><input id="l-from" type="date" value="${esc(state.lFrom || '')}"></div>
@@ -938,7 +942,7 @@ function listHTML() {
   </div>`; }).join('') || '<div class="card"><small class="hint">해당하는 일보가 없어요.</small></div>'}</div>`;
 }
 function logTabHTML() {
-  return `<div class="seg" style="margin-bottom:12px"><button data-sub="input" class="${state.sub === 'input' ? 'on pri' : ''}">입력</button><button data-sub="list" class="${state.sub === 'list' ? 'on pri' : ''}">목록 (${cache.logs.length})</button></div>` + (state.sub === 'list' ? listHTML() : logFormHTML());
+  return `<div class="seg" style="margin-bottom:12px"><button data-sub="input" class="${state.sub === 'input' ? 'on pri' : ''}">입력</button><button data-sub="list" class="${state.sub === 'list' ? 'on pri' : ''}">목록 (${cache.logs.length})</button><button data-sub="report" class="${state.sub === 'report' ? 'on pri' : ''}">📄 보고서</button></div>` + (state.sub === 'list' ? listHTML() : state.sub === 'report' ? reportHTML() : logFormHTML());
 }
 
 /* ---------- 공정률 ---------- */
@@ -1220,6 +1224,7 @@ async function buildBackup(kind = 'all', incFiles = false) {
     for (const p of await dbAll('photos')) data.photos.push({ id: p.id, logId: p.logId, caption: p.caption, kind: p.kind, data: await blobToDataURL(p.blob) });
     data.annots = await dbAll('annots');
     data.charImgs = []; for (const m of await dbAll('meta')) if (m.k.startsWith('img-') && m.blob) data.charImgs.push({ k: m.k, data: await blobToDataURL(m.blob) });
+    { const t = await dbGet('meta', 'rptTpl'); data.rpt = { info: rptInfo, tpl: t && t.blob ? { name: t.name, at: t.at, data: await blobToDataURL(t.blob) } : null }; }
     if (incFiles) { data.files = []; for (const f of await dbAll('files')) data.files.push({ id: f.id, name: f.name, type: f.type, size: f.size, data: await blobToDataURL(f.blob) }); }
   }
   if (kind !== 'work') {
@@ -1396,6 +1401,7 @@ async function importJSON(file) {
     for (const a of d.annots || []) await dbPut('annots', a);
     for (const c of d.charImgs || []) await dbPut('meta', { k: c.k, blob: await (await fetch(c.data)).blob() });
     if ((d.charImgs || []).length) await loadCharImgs();
+    if (d.rpt) { if (d.rpt.info) { await dbPut('meta', { k: 'rptInfo', v: d.rpt.info }); rptInfo = Object.assign({ proj: '', author: '' }, d.rpt.info); } if (d.rpt.tpl) await dbPut('meta', { k: 'rptTpl', name: d.rpt.tpl.name, at: d.rpt.tpl.at, blob: await (await fetch(d.rpt.tpl.data)).blob() }); }
     for (const f of d.files || []) await dbPut('files', { id: f.id, name: f.name, type: f.type, size: f.size, blob: await (await fetch(f.data)).blob() });
     for (const m of d.meta || []) { await dbPut('meta', m); if (m.k === 'starTpl') starTpl = m.v; }
     await reload(); toast('복원했어요 ✔'); render();
@@ -1478,10 +1484,12 @@ function dataHTML() {
       `<div class="btns">${g.url ? '<button class="btn sm" id="gd-now">☁️ 지금 올리기</button>' : '<button class="btn sm" data-dsec="gd">☁️ 드라이브 연결</button>'}<button class="btn ghost sm" data-dsec="check">🩺 앱 점검</button></div>`)
       + grp('화면', `<div class="srow"><span class="si">🎨</span><span class="sx"><b>화면 밝기</b><small>터널에서는 어둡게 추천</small></span><div class="thm mini">${Object.entries(THEMES).map(([k, v]) => `<button data-thm="${k}" class="${getTheme() === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>` + row('char', '🖼', '캐릭터 그림', `카드 그림 ${CHAR_SLOTS.length}칸${nImg ? ` · 내 사진 ${nImg}장` : ' · 기본 그림 사용 중'}`))
       + grp('백업', row('gd', '☁️', '구글 드라이브 자동 백업', g.url ? `${GD_FOLDER} · ${g.last ? '마지막 ' + ago(g.last) : '아직 안 올림'}` : '연결 안 됨 · 한 번만 설정하면 자동으로 올라가요') + row('backup', '💾', '수동 백업 · 복원', `전체 / 업무만 / 개인만 · 마지막 ${days === null ? '없음' : days === 0 ? '오늘' : days + '일 전'}`) + row('csv', '📊', '엑셀로 내보내기', '작업일보 · 공정률(기성용) · Lessons CSV'))
+      + grp('보고서', row('rpt', '📄', '보고서 양식 · 공사명', `${rptInfo.proj ? esc(rptInfo.proj.slice(0, 30)) : '공사명 미입력'} · 사진대지 / 월간보고서 엑셀 양식`))
       + grp('관리', row('photo', '🗑', '오래된 사진 정리', '용량 확보 · 오늘 백업한 뒤에만 실행') + row('go:ref', '🧱', '공종마스터', `${cache.trades.length}개 공종 · 엑셀로 불러오기`) + row('check', '🩺', '앱 점검', '오프라인 준비 · PDF 엔진 · 백업 상태'))
       + `<small class="hint">모든 데이터는 이 기기 안에 저장돼요. 밖으로는 내보내기 버튼을 누를 때와, 드라이브 자동 백업을 연결한 경우 내 구글 드라이브로만 나가요.<br>현장 기록장 버전 ${APP_VER}</small>`;
   }
   if (sec === 'char') return back + charSlotsHTML();
+  if (sec === 'rpt') return back + rptSetHTML();
   if (sec === 'gd') return back + gdHTML();
   const parts = {};
   parts.all = `<h2>🩺 앱 점검</h2><div class="card"><button class="btn block" id="sc-run">점검 실행</button><div id="sc-out" style="margin-top:12px"><small class="hint">인터넷이 될 때 한 번, 비행기 모드에서 한 번 눌러 보세요. 모두 ✅면 터널에서도 쓸 수 있어요.</small></div></div>
@@ -1654,7 +1662,8 @@ function progHTML() {
     return `<div class="tcard" data-tid="${esc(r.t.id)}" role="button" tabindex="0"><div class="tt"><b>${esc(r.t.name)}</b><em>${pct(r.rate)}</em></div><div class="tbar"><i style="width:${Math.min(100, r.rate * 100).toFixed(1)}%"></i>${hasPlan ? `<u style="left:calc(${Math.min(100, r.plan * 100).toFixed(1)}% - 1px)"></u>` : ''}</div>
       <div class="tm"><span>반입 ${fmtN(r.cin)}/${fmtN(r.t.qty)} · 설치 ${fmtN(r.cset)}/${fmtN(r.t.qty)}${r.t.unit ? ` (${esc(r.t.unit)})` : ''}</span>${hasPlan ? `<b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}%p</b>` : ''}</div>
       <div class="tm"><span>${r.last ? '최근 실적 ' + fmtDate(r.last) : '실적 없음'}${hasPlan ? ` · 계획 ${pct(r.plan)}` : ''}</span><b style="color:var(--pri)">${nLog ? `일보 ${nLog}건 ›` : ''}</b></div></div>`; }).join('');
-  return head + hero + `<div class="sec-h">공종별 실행률 <small class="hint" style="font-weight:400">${toks.length ? `검색 ${list.length}개 / 전체 ${rows.length}개` : `${rows.length}개`}</small><span style="font-weight:400;font-size:13px">${rows.some(r => r.t.plan !== '' && r.t.plan != null) ? '흰 선 = 계획' : ''}</span></div>${tools}<div id="live"><div class="tcards">${cards || '<div class="card"><small class="hint">검색에 맞는 공종이 없어요.</small></div>'}</div></div>
+  const rpBtn = `<div class="btns" style="margin:-4px 0 12px"><button class="btn" id="p-month">📅 이번 달 실적 보고서 만들기</button></div>`;
+  return head + hero + rpBtn + `<div class="sec-h">공종별 실행률 <small class="hint" style="font-weight:400">${toks.length ? `검색 ${list.length}개 / 전체 ${rows.length}개` : `${rows.length}개`}</small><span style="font-weight:400;font-size:13px">${rows.some(r => r.t.plan !== '' && r.t.plan != null) ? '흰 선 = 계획' : ''}</span></div>${tools}<div id="live"><div class="tcards">${cards || '<div class="card"><small class="hint">검색에 맞는 공종이 없어요.</small></div>'}</div></div>
   <div style="height:10px"></div><small class="hint">실행공종률 = (반입률×반입가중치 + 설치률×설치가중치) ÷ (반입가중치+설치가중치). 전체 공정률 = 공종별 실행률의 전체가중치 가중평균이에요.${Math.abs(o.w - 100) > 0.01 ? ` 가중치 합계 ${fmtN(o.w)}% → 비율로 환산.` : ''} 이번 주는 일요일에 마감, 이번 달은 말일에 마감해서 비교해요.</small>`;
 }
 function tradesHTML() {
@@ -2004,6 +2013,532 @@ function vChrome() {
 function vChromeKeep() { const keep = { z: dv.z, tx: dv.tx, ty: dv.ty }; const pdfC = $('#vpdf'); vChrome(); $('#vwrap').replaceChild(pdfC, $('#vpdf')); Object.assign(dv, keep); vSize(); vApply(); vAnnDraw(); vPageLabel(); }
 function vToolsSync() { document.querySelectorAll('[data-vt]').forEach(b => b.classList.toggle('on', b.dataset.vt === dv.tool)); document.querySelectorAll('[data-vc]').forEach(b => b.classList.toggle('on', b.dataset.vc === dv.color)); }
 function vPageLabel() { const p = $('#v-pg'), i = $('#v-pgi'); if (p) p.textContent = `/ ${dv.pages}`; if (i && document.activeElement !== i) i.value = dv.page; vSbarSync(); }
+/* ====================== 보고서 (사진대지 · 월간보고서) ====================== */
+const RPT_TPL_B64 = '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';
+const on2 = (id, fn, ev = 'click') => { const e = $('#' + id); if (!e) return; const k = '_on_' + ev; if (e[k]) e.removeEventListener(ev, e[k]); e[k] = fn; e.addEventListener(ev, fn); };
+const RPT_KL = { '시공전': '작업 전', '시공중': '작업 중', '시공후': '작업 후' };
+const RPT_KS = ['시공전', '시공중', '시공후'];
+let rptInfo = { proj: '', author: '' }, rptInfoLoaded = false;
+const rpUrl = {}, rpKind0 = {};
+async function rptLoadInfo() { try { const m = await dbGet('meta', 'rptInfo'); if (m && m.v) rptInfo = Object.assign({ proj: '', author: '' }, m.v); } catch (e) { } rptInfoLoaded = true; }
+function b64ToBuf(b) { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; }
+async function rptTpl() { const m = await dbGet('meta', 'rptTpl'); if (m && m.blob) return { buf: await m.blob.arrayBuffer(), name: m.name || '등록한 양식', at: m.at, custom: true }; return { buf: b64ToBuf(RPT_TPL_B64), name: '기본 양식 (앱 내장)', custom: false }; }
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function rpRange(k) {
+  const t = new Date(today() + 'T00:00'), y = t.getFullYear(), m = t.getMonth();
+  if (k === 'month') return [ymd(new Date(y, m, 1)), today()];
+  if (k === 'prev') return [ymd(new Date(y, m - 1, 1)), ymd(new Date(y, m, 0))];
+  if (k === 'week') { const d = new Date(t); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return [ymd(d), today()]; }
+  if (k === '7') { const d = new Date(t); d.setDate(d.getDate() - 6); return [ymd(d), today()]; }
+  return [today(), today()];
+}
+function rpState() { if (!state.rp) { const [f, t] = rpRange('month'); state.rp = { type: 'photo', from: f, to: t, tid: '', sel: [] }; } return state.rp; }
+function rpLogs(R) {
+  const ls = cache.logs.filter(l => l.date >= R.from && l.date <= R.to).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.createdAt || 0) - (b.createdAt || 0));
+  return R.tid ? ls.filter(l => (l.results || []).some(r => r.tradeId === R.tid)) : ls;
+}
+function reportHTML() {
+  const R = rpState(), logs = rpLogs(R), all = cache.logs.filter(l => l.date >= R.from && l.date <= R.to);
+  const wp = logs.filter(l => (l.photoIds || []).length), nPh = wp.reduce((a, l) => a + l.photoIds.length, 0);
+  const t = R.tid ? tradeById(R.tid) : null, isM = R.type === 'month';
+  const quick = [['month', '이번 달'], ['prev', '지난 달'], ['week', '이번 주'], ['7', '최근 7일'], ['today', '오늘']];
+  return `<h2>📄 보고서 만들기</h2>
+  <div class="card"><b>1. 종류</b><div class="seg" style="margin-top:8px"><button data-rpt="photo" class="${!isM ? 'on pri' : ''}">📷 사진대지</button><button data-rpt="month" class="${isM ? 'on pri' : ''}">📅 월간보고서 (실적 + 사진)</button></div>
+    <small class="hint">${isM ? '「월간보고서(실적)」 시트에 기간 안의 공종별 합계·인원·장비·날짜별 작업내용이 자동으로 들어가고, 고른 사진은 「월간보고서(사진)」 시트에 4장씩(80×50mm) 들어가요.' : '고른 사진이 「사진대지」 시트에 쪽당 2장씩 순서대로 들어가요. 사진이 많으면 쪽이 자동으로 늘어나요.'}</small></div>
+  <div class="card"><b>2. 기간</b> <small class="hint">직접 고르거나 아래 버튼으로 빠르게 선택</small>
+    <div class="row" style="margin-top:6px"><div><label style="margin-top:0">시작일</label><input id="rp-from" type="date" value="${R.from}"></div><div><label style="margin-top:0">종료일</label><input id="rp-to" type="date" value="${R.to}"></div></div>
+    <div class="btns" style="margin-top:4px">${quick.map(([k, l]) => { const [f, e] = rpRange(k); return `<button class="btn sm ${R.from === f && R.to === e ? '' : 'ghost'}" data-rpq="${k}">${l}</button>`; }).join('')}</div>
+    <small class="hint">${fmtDate(R.from)} ~ ${fmtDate(R.to)} · 작업일보 <b>${all.length}건</b></small></div>
+  <div class="card"><b>3. 공종</b> <small class="hint">${isM ? '사진만 거를 때 사용 (실적표는 전체 공종)' : '사진대지에 넣을 공종 — 이 공종이 들어간 일보의 사진만 보여요'}</small>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="vr-pick btn ghost" id="rp-trade" style="flex:1;text-align:left">${t ? `🔧 ${esc(t.name)} <small class="hint">${esc(t.code || '')}</small>` : '🔍 전체 공종 (눌러서 선택)'}</button>${t ? '<button class="btn ghost" id="rp-tx" aria-label="공종 지우기">✕</button>' : ''}</div></div>
+  <div class="card"><div class="kv" style="margin:0"><b>4. 사진 고르기 <span id="rp-cnt" class="chip amb">${R.sel.length}장 선택</span></b><span class="btns" style="margin:0"><button class="btn ghost sm" id="rp-all">모두 선택</button><button class="btn ghost sm" id="rp-none">선택 해제</button></span></div>
+    <small class="hint">누르는 순서대로 ①②③ 번호가 붙어요(그 순서로 들어가요). 선택한 사진 아래 버튼으로 <b>작업 전 / 중 / 후</b>를 바꿀 수 있어요.${isM ? ' 사진을 안 고르면 사진 시트 없이 만들어요.' : ''}</small>
+    <div id="rp-ph">${wp.length ? wp.map(l => `<div class="rp-g"><div class="rp-gh"><b>${fmtDate(l.date)}</b> ${esc(((l.progress || '').split('\n')[0] || '').slice(0, 40))} <small class="hint">📷 ${l.photoIds.length}</small></div><div class="rp-grid">${l.photoIds.map(pid => rpThumb(pid, l.id)).join('')}</div></div>`).join('') : `<div class="hint" style="padding:16px 0">이 기간${t ? '·공종' : ''}에 사진이 있는 작업일보가 없어요.</div>`}</div>
+    <small class="hint">이 조건의 사진 ${nPh}장</small></div>
+  <div class="card"><b>5. 만들기</b>
+    <div class="m" style="margin:6px 0">양식: <b id="rp-tpl">…</b> · 공사명: <b>${esc(rptInfo.proj || '(설정에서 입력)')}</b> <button class="btn ghost sm" data-dsec2="rpt">설정</button></div>
+    <div class="btns"><button class="btn" id="rp-xlsx">📊 엑셀 받기</button><button class="btn" id="rp-pdf">📄 PDF 받기</button></div>
+    <div id="rp-st" class="hint" style="margin-top:6px"></div></div>`;
+}
+function rpThumb(pid, lid) {
+  const R = state.rp, i = R.sel.findIndex(s => s.pid === pid), s = R.sel[i];
+  return `<div class="rpph ${s ? 'on' : ''}" data-rpp="${pid}" data-rpl="${lid}"><img data-pid="${pid}" ${rpUrl[pid] ? `src="${rpUrl[pid]}"` : ''} alt=""><span class="no">${s ? i + 1 : ''}</span>${s ? `<button class="k" data-rpk="${pid}">${RPT_KL[s.kind] || '구분 없음'}</button>` : (rpKind0[pid] ? `<span class="k0">${esc(rpKind0[pid])}</span>` : '')}</div>`;
+}
+function rpRefresh() {
+  const R = state.rp; $('#rp-cnt').textContent = `${R.sel.length}장 선택`;
+  document.querySelectorAll('.rpph').forEach(el => { const tmp = document.createElement('div'); tmp.innerHTML = rpThumb(el.dataset.rpp, el.dataset.rpl); const n = tmp.firstElementChild; el.replaceWith(n); });
+  bindRpThumbs();
+}
+function bindRpThumbs() {
+  const R = state.rp;
+  document.querySelectorAll('.rpph').forEach(el => el.onclick = e => {
+    if (e.target.closest('[data-rpk]')) { const s = R.sel.find(x => x.pid === el.dataset.rpp); const k = RPT_KS.indexOf(s.kind); s.kind = k < 0 ? RPT_KS[0] : k === RPT_KS.length - 1 ? '' : RPT_KS[k + 1]; return rpRefresh(); }
+    const i = R.sel.findIndex(s => s.pid === el.dataset.rpp);
+    if (i >= 0) R.sel.splice(i, 1); else R.sel.push({ pid: el.dataset.rpp, logId: el.dataset.rpl, kind: RPT_KS.includes(rpKind0[el.dataset.rpp]) ? rpKind0[el.dataset.rpp] : '' });
+    rpRefresh();
+  });
+  document.querySelectorAll('img[data-pid]:not([src])').forEach(async im => { const pid = im.dataset.pid; try { const ph = await dbGet('photos', pid); if (!ph || !ph.blob) { im.alt = '기기에 없음'; return; } rpUrl[pid] = rpUrl[pid] || URL.createObjectURL(ph.blob); rpKind0[pid] = ph.kind || ''; im.src = rpUrl[pid]; const k0 = im.parentNode.querySelector('.k0'); if (!k0 && ph.kind && !im.parentNode.classList.contains('on')) im.insertAdjacentHTML('afterend', `<span class="k0">${esc(ph.kind)}</span>`); } catch (e) { } });
+}
+function bindReport() {
+  const R = rpState();
+  document.querySelectorAll('[data-rpt]').forEach(b => b.onclick = () => { R.type = b.dataset.rpt; render(); });
+  document.querySelectorAll('[data-rpq]').forEach(b => b.onclick = () => { [R.from, R.to] = rpRange(b.dataset.rpq); rpPrune(); render(); });
+  on2('rp-from', e => { R.from = e.target.value || R.from; if (R.to < R.from) R.to = R.from; rpPrune(); render(); }, 'change');
+  on2('rp-to', e => { R.to = e.target.value || R.to; if (R.to < R.from) R.from = R.to; rpPrune(); render(); }, 'change');
+  on2('rp-trade', () => tradePicker(R.tid, id => { R.tid = id; rpPrune(); render(); }));
+  on2('rp-tx', () => { R.tid = ''; render(); });
+  on2('rp-all', () => { for (const l of rpLogs(R)) for (const pid of l.photoIds || []) if (!R.sel.some(s => s.pid === pid)) R.sel.push({ pid, logId: l.id, kind: RPT_KS.includes(rpKind0[pid]) ? rpKind0[pid] : '' }); rpRefresh(); });
+  on2('rp-none', () => { R.sel = []; rpRefresh(); });
+  on2('rp-xlsx', () => rptMake('xlsx')); on2('rp-pdf', () => rptMake('pdf'));
+  document.querySelectorAll('[data-dsec2]').forEach(b => b.onclick = () => { state.dsec = 'rpt'; state.tab = 'data'; render(); window.scrollTo(0, 0); });
+  bindRpThumbs();
+  rptTpl().then(t => { const e = $('#rp-tpl'); if (e) e.textContent = t.name; });
+}
+function rpPrune() { const R = state.rp, ok = new Set(); for (const l of rpLogs(R)) for (const p of l.photoIds || []) ok.add(p); R.sel = R.sel.filter(s => ok.has(s.pid)); }
+
+/* ---------- 보고서 데이터 ---------- */
+function rptData(R) {
+  const all = cache.logs.filter(l => l.date >= R.from && l.date <= R.to).sort((a, b) => a.date < b.date ? -1 : 1);
+  const dot = s => s.replace(/-/g, '.'), sameM = R.from.slice(0, 7) === R.to.slice(0, 7);
+  const G = { 공사명: rptInfo.proj || '', 작성자: rptInfo.author || '', 작성일: dot(today()), 기간: `${dot(R.from)} ~ ${dot(R.to)}`,
+    년월: sameM ? `${+R.from.slice(0, 4)}년 ${+R.from.slice(5, 7)}월` : `${dot(R.from)} ~ ${dot(R.to)}`, 대표공종: R.tid ? tradeName(R.tid) : '' };
+  const sum = {}; for (const l of all) for (const r of l.results || []) if (r.tradeId) { const s = sum[r.tradeId] || (sum[r.tradeId] = { i: 0, s: 0 }); s.i += num(r.inQty); s.s += num(r.setQty); }
+  const trades = cache.trades.filter(t => sum[t.id] && (sum[t.id].i || sum[t.id].s)).map((t, i) => {
+    let cs = num(t.prevSet); for (const l of cache.logs) if (l.date <= R.to) for (const r of l.results || []) if (r.tradeId === t.id) cs += num(r.setQty);
+    return { 번호: i + 1, 코드: t.code || '', 이름: t.name || '', 단위: t.unit || '', 계약: num(t.qty) || '', 반입: r6(sum[t.id].i), 설치: r6(sum[t.id].s), 누계: r6(cs), 공정률: num(t.qty) ? (cs / num(t.qty) * 100).toFixed(1) : '', 비고: '' };
+  });
+  const days = new Set(all.map(l => l.date)).size, sm = k => all.reduce((a, l) => a + num(l[k]), 0);
+  const ef = sm('eqF'), ee = sm('eqE'), eo = all.filter(l => (l.eqEtc || '').trim()).length;
+  Object.assign(G, { 작업일수: days + '일', 관리자계: sm('mgr') + '명', 근로자계: sm('crew') + '명', 지게차계: ef + '대·일', 굴착기계: ee + '대·일',
+    장비계: [ef ? `지게차 ${ef}대·일` : '', ee ? `굴착기 ${ee}대·일` : '', eo ? `기타 ${eo}건` : ''].filter(Boolean).join(', ') || '-', 의견: '' });
+  const logs = all.map(l => ({ 일자: fmtDate(l.date), 작업내용: (l.progress || '').trim(),
+    실적: (l.results || []).filter(r => r.tradeId && (num(r.inQty) || num(r.setQty))).map(r => `${tradeName(r.tradeId)} ${[num(r.setQty) ? '설치 ' + fmtN(r.setQty) : '', num(r.inQty) ? '반입 ' + fmtN(r.inQty) : ''].filter(Boolean).join('·')}${(tradeById(r.tradeId) || {}).unit || ''}`).join('\n'),
+    인원: crewText(l), 특이사항: (l.special || '').trim(), 장비: eqText(l), 구간: l.section || '' }));
+  return { G, trades, logs };
+}
+async function rptPhotos(R) {
+  const out = [];
+  for (const s of R.sel) {
+    const ph = await dbGet('photos', s.pid), l = cache.logs.find(x => x.id === s.logId); if (!ph || !ph.blob || !l) continue;
+    const tn = R.tid ? tradeName(R.tid) : ((l.results || []).map(r => tradeName(r.tradeId)).filter(Boolean)[0] || '');
+    out.push({ blob: ph.blob, 일자: l.date.replace(/-/g, '.'), 구분: RPT_KL[s.kind] || '', 공종: tn, 내용: (ph.caption || '').trim() || ((l.progress || '').split('\n')[0] || '').trim(), 위치: l.section || '' });
+  }
+  return out;
+}
+
+/* ---------- XLSX 다루기 ---------- */
+const XNS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', XNR = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', XNP = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const xParse = s => new DOMParser().parseFromString(s, 'application/xml'), xSer = d => new XMLSerializer().serializeToString(d);
+const colN = s => { let n = 0; for (const ch of s) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
+const colS = n => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+const cref = r => { const m = /^\$?([A-Z]+)\$?(\d+)$/.exec(r); return [colN(m[1]), +m[2]]; };
+const kids = (el, name) => [...el.children].filter(c => c.localName === name);
+const kid = (el, name) => kids(el, name)[0];
+const WS_ORDER = ['sheetPr', 'dimension', 'sheetViews', 'sheetFormatPr', 'cols', 'sheetData', 'sheetCalcPr', 'sheetProtection', 'protectedRanges', 'scenarios', 'autoFilter', 'sortState', 'dataConsolidate', 'customSheetViews', 'mergeCells', 'phoneticPr', 'conditionalFormatting', 'dataValidations', 'hyperlinks', 'printOptions', 'pageMargins', 'pageSetup', 'headerFooter', 'rowBreaks', 'colBreaks', 'customProperties', 'cellWatches', 'ignoredErrors', 'smartTags', 'drawing', 'legacyDrawing', 'legacyDrawingHF', 'drawingHF', 'picture', 'oleObjects', 'controls', 'webPublishItems', 'tableParts', 'extLst'];
+function xInsert(root, el) { const k = WS_ORDER.indexOf(el.localName); const nx = [...root.children].find(c => WS_ORDER.indexOf(c.localName) > k); root.insertBefore(el, nx || null); }
+const relPath = (base, t) => { if (t.startsWith('/')) return t.slice(1); const p = base.split('/'); p.pop(); for (const s of t.split('/')) { if (s === '..') p.pop(); else if (s !== '.') p.push(s); } return p.join('/'); };
+async function xOpen(buf) {
+  const JSZip = await loadJSZip(), zip = await JSZip.loadAsync(buf), rd = async p => { const f = zip.file(p); return f ? xParse(await f.async('string')) : null; };
+  const W = { zip, wb: await rd('xl/workbook.xml'), rels: await rd('xl/_rels/workbook.xml.rels'), ct: await rd('[Content_Types].xml'), styles: await rd('xl/styles.xml'), sst: [] };
+  const ss = await rd('xl/sharedStrings.xml'); if (ss) W.sst = kids(ss.documentElement, 'si').map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join(''));
+  W.sheets = [];
+  for (const s of kids(kid(W.wb.documentElement, 'sheets'), 'sheet')) {
+    const rid = s.getAttributeNS(XNR, 'id'), rel = kids(W.rels.documentElement, 'Relationship').find(r => r.getAttribute('Id') === rid);
+    const path = relPath('xl/workbook.xml', rel.getAttribute('Target'));
+    W.sheets.push({ name: s.getAttribute('name'), el: s, rel, path, doc: await rd(path), _W: W });
+  }
+  return W;
+}
+function xDefNames(W) { const d = kid(W.wb.documentElement, 'definedNames'); return d ? kids(d, 'definedName') : []; }
+function xPrintArea(W, sh) {
+  const i = W.sheets.indexOf(sh), dn = xDefNames(W).find(d => d.getAttribute('name') === '_xlnm.Print_Area' && +d.getAttribute('localSheetId') === i);
+  if (dn) { const m = /!\$?([A-Z]+)\$?(\d+):\$?([A-Z]+)\$?(\d+)/.exec(dn.textContent.split(',')[0]); if (m) return { el: dn, c1: colN(m[1]), r1: +m[2], c2: colN(m[3]), r2: +m[4] }; }
+  let c2 = 1, r2 = 1; for (const c of sh.doc.getElementsByTagName('c')) { const [cc, rr] = cref(c.getAttribute('r')); c2 = Math.max(c2, cc); r2 = Math.max(r2, rr); }
+  return { el: null, c1: 1, r1: 1, c2, r2 };
+}
+function xSetPrintArea(W, sh, pa) {
+  const txt = `'${sh.name.replace(/'/g, "''")}'!$${colS(pa.c1)}$${pa.r1}:$${colS(pa.c2)}$${pa.r2}`;
+  if (pa.el) { pa.el.textContent = txt; return; }
+  let d = kid(W.wb.documentElement, 'definedNames'); if (!d) { d = W.wb.createElementNS(XNS, 'definedNames'); const sh2 = kid(W.wb.documentElement, 'sheets'); sh2.parentNode.insertBefore(d, sh2.nextSibling); }
+  const e = W.wb.createElementNS(XNS, 'definedName'); e.setAttribute('name', '_xlnm.Print_Area'); e.setAttribute('localSheetId', W.sheets.indexOf(sh)); e.textContent = txt; d.appendChild(e); pa.el = e;
+}
+function xRemoveSheet(W, name) {
+  const i = W.sheets.findIndex(s => s.name === name); if (i < 0) return; const sh = W.sheets[i];
+  sh.el.remove(); sh.rel.remove(); W.zip.remove(sh.path); const rp = sh.path.replace(/([^/]+)$/, '_rels/$1.rels'); if (W.zip.file(rp)) W.zip.remove(rp);
+  kids(W.ct.documentElement, 'Override').filter(o => o.getAttribute('PartName') === '/' + sh.path).forEach(o => o.remove());
+  for (const d of xDefNames(W)) { if (!d.hasAttribute('localSheetId')) { if (d.textContent.includes(name + '!') || d.textContent.includes(name + "'!")) d.remove(); continue; } const k = +d.getAttribute('localSheetId'); if (k === i) d.remove(); else if (k > i) d.setAttribute('localSheetId', k - 1); }
+  const dn = kid(W.wb.documentElement, 'definedNames'); if (dn && !dn.children.length) dn.remove();
+  W.sheets.splice(i, 1);
+  const bv = W.wb.getElementsByTagName('workbookView')[0]; if (bv) { bv.removeAttribute('activeTab'); bv.removeAttribute('firstSheet'); }
+  W.sheets.forEach((s, j) => { for (const v of s.doc.getElementsByTagName('sheetView')) { if (j === 0) v.setAttribute('tabSelected', '1'); else v.removeAttribute('tabSelected'); } });
+}
+function cText(W, c) {
+  const t = c.getAttribute('t');
+  if (t === 's') { const v = kid(c, 'v'); return v ? W.sst[+v.textContent] || '' : ''; }
+  if (t === 'inlineStr') { const is = kid(c, 'is'); return is ? [...is.getElementsByTagName('t')].map(x => x.textContent).join('') : ''; }
+  const v = kid(c, 'v'); return v ? v.textContent : '';
+}
+function cClear(c) { [...c.children].forEach(x => x.remove()); c.removeAttribute('t'); }
+function cSetText(c, s) {
+  cClear(c); if (s === '' || s == null) return; const d = c.ownerDocument;
+  c.setAttribute('t', 'inlineStr'); const is = d.createElementNS(XNS, 'is'), t = d.createElementNS(XNS, 't');
+  t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve'); t.textContent = String(s); is.appendChild(t); c.appendChild(is);
+}
+function cSetNum(c, n) { cClear(c); const v = c.ownerDocument.createElementNS(XNS, 'v'); v.textContent = String(n); c.appendChild(v); }
+function xRows(sh) { return kids(kid(sh.doc.documentElement, 'sheetData'), 'row'); }
+function xMerges(sh) { const m = kid(sh.doc.documentElement, 'mergeCells'); return m ? kids(m, 'mergeCell') : []; }
+function xAddMerge(sh, ref) { let m = kid(sh.doc.documentElement, 'mergeCells'); if (!m) { m = sh.doc.createElementNS(XNS, 'mergeCells'); xInsert(sh.doc.documentElement, m); } const e = sh.doc.createElementNS(XNS, 'mergeCell'); e.setAttribute('ref', ref); m.appendChild(e); m.setAttribute('count', kids(m, 'mergeCell').length); }
+const mRef = s => { const [a, b] = s.split(':'); const [c1, r1] = cref(a), [c2, r2] = cref(b || a); return { c1, r1, c2, r2 }; };
+const mStr = m => `${colS(m.c1)}${m.r1}:${colS(m.c2)}${m.r2}`;
+function xSetRowNum(row, n) { row.setAttribute('r', n); for (const c of kids(row, 'c')) { const [cc] = cref(c.getAttribute('r')); c.setAttribute('r', colS(cc) + n); } }
+function xTrim(sh, pa) {   // 인쇄 범위 밖(앱 안내 칸 등) 제거
+  for (const row of xRows(sh)) { const r = +row.getAttribute('r'); if (r > pa.r2) { row.remove(); continue; } for (const c of kids(row, 'c')) if (cref(c.getAttribute('r'))[0] > pa.c2) c.remove(); }
+  for (const m of xMerges(sh)) { const q = mRef(m.getAttribute('ref')); if (q.c1 > pa.c2 || q.r1 > pa.r2) m.remove(); }
+  const dim = kid(sh.doc.documentElement, 'dimension'); if (dim) dim.remove();
+  const mc = kid(sh.doc.documentElement, 'mergeCells'); if (mc) { if (!mc.children.length) mc.remove(); else mc.setAttribute('count', mc.children.length); }
+}
+function xRepeatRow(sh, pa, r, n) {   // r행을 n개로 늘림 (아래 행은 밀어냄)
+  if (n <= 1) return;
+  const by = n - 1, rows = xRows(sh), tpl = rows.find(x => +x.getAttribute('r') === r);
+  for (const row of rows) { const rr = +row.getAttribute('r'); if (rr > r) xSetRowNum(row, rr + by); }
+  const one = [];
+  for (const m of xMerges(sh)) { const q = mRef(m.getAttribute('ref')); if (q.r1 > r) { q.r1 += by; q.r2 += by; m.setAttribute('ref', mStr(q)); } else if (q.r2 > r) { q.r2 += by; m.setAttribute('ref', mStr(q)); } else if (q.r1 === r && q.r2 === r) one.push(q); }
+  const rb = kid(sh.doc.documentElement, 'rowBreaks'); if (rb) for (const b of kids(rb, 'brk')) { const id = +b.getAttribute('id'); if (id >= r) b.setAttribute('id', id + by); }
+  let after = tpl;
+  for (let i = 1; i <= by; i++) { const cl = tpl.cloneNode(true); xSetRowNum(cl, r + i); after.parentNode.insertBefore(cl, after.nextSibling); after = cl; for (const q of one) xAddMerge(sh, mStr({ c1: q.c1, c2: q.c2, r1: r + i, r2: r + i })); }
+  pa.r2 += by;
+}
+function xAddBreak(sh, id) {
+  let rb = kid(sh.doc.documentElement, 'rowBreaks'); if (!rb) { rb = sh.doc.createElementNS(XNS, 'rowBreaks'); xInsert(sh.doc.documentElement, rb); }
+  const b = sh.doc.createElementNS(XNS, 'brk'); b.setAttribute('id', id); b.setAttribute('max', '16383'); b.setAttribute('man', '1'); rb.appendChild(b);
+  rb.setAttribute('count', kids(rb, 'brk').length); rb.setAttribute('manualBreakCount', kids(rb, 'brk').length);
+}
+function xDupPages(sh, pa, pages) {   // 한 쪽(인쇄 범위) 모양을 pages쪽으로 복사
+  const H = pa.r2, rows = xRows(sh), ms = xMerges(sh).map(m => mRef(m.getAttribute('ref'))), sd = kid(sh.doc.documentElement, 'sheetData');
+  for (let p = 1; p < pages; p++) {
+    for (const row of rows) { const cl = row.cloneNode(true); xSetRowNum(cl, +row.getAttribute('r') + p * H); sd.appendChild(cl); }
+    for (const q of ms) xAddMerge(sh, mStr({ c1: q.c1, c2: q.c2, r1: q.r1 + p * H, r2: q.r2 + p * H }));
+    xAddBreak(sh, p * H);
+  }
+  pa.r2 = H * pages;
+}
+/* 스타일: 노란 표시칸 → 흰 바탕·검은 글씨 */
+function xCleanStyle(W, s) {
+  W._cs = W._cs || {}; if (s in W._cs) return W._cs[s];
+  const st = W.styles.documentElement, xfs = kid(st, 'cellXfs'), xf = kids(xfs, 'xf')[+s || 0]; if (!xf) return (W._cs[s] = s);
+  const fonts = kid(st, 'fonts'), fl = kids(fonts, 'font'), f = fl[+xf.getAttribute('fontId') || 0];
+  const nx = xf.cloneNode(true); nx.setAttribute('fillId', '0');
+  if (f && kid(f, 'color')) { const nf = f.cloneNode(true); kid(nf, 'color').remove(); fonts.appendChild(nf); fonts.setAttribute('count', kids(fonts, 'font').length); nx.setAttribute('fontId', kids(fonts, 'font').length - 1); nx.setAttribute('applyFont', '1'); }
+  xfs.appendChild(nx); xfs.setAttribute('count', kids(xfs, 'xf').length);
+  return (W._cs[s] = String(kids(xfs, 'xf').length - 1));
+}
+/* {표시} 채우기. val(name) → 값(문자/숫자) 또는 undefined(빈칸). 사진 칸은 slots로 모음 */
+function xFill(W, sh, rowFrom, rowTo, val, slots, photoOf) {
+  const ms = xMerges(sh).map(m => mRef(m.getAttribute('ref')));
+  for (const row of xRows(sh)) {
+    const r = +row.getAttribute('r'); if (r < rowFrom || r > rowTo) continue;
+    for (const c of kids(row, 'c')) {
+      const tx = cText(W, c); if (!tx || !tx.includes('{')) continue;
+      const [cc] = cref(c.getAttribute('r'));
+      const pm = /\{사진(\d+)\}/.exec(tx);
+      c.setAttribute('s', xCleanStyle(W, c.getAttribute('s') || '0'));
+      if (pm) { const q = ms.find(m => m.r1 === r && m.c1 === cc) || { c1: cc, r1: r, c2: cc, r2: r }; const it = photoOf(+pm[1]); if (it) slots.push(Object.assign({ item: it }, q)); cClear(c); continue; }
+      const only = /^\{([^{}]+)\}$/.exec(tx.trim());
+      if (only) { const v = val(only[1]); if (typeof v === 'number') cSetNum(c, v); else cSetText(c, v == null ? '' : v); continue; }
+      cSetText(c, tx.replace(/\{([^{}]+)\}/g, (_, k) => { const v = val(k); return v == null ? '' : String(v); }).replace(/\s*·\s*(?=·|$)/g, '').replace(/^\s*·\s*/, '').trim());
+    }
+  }
+}
+/* 긴 글자가 들어간 행 높이 늘리기 (줄바꿈 칸 기준) */
+function xAutoHeight(W, sh, r1, r2) {
+  const XS = xStyles(W), root = sh.doc.documentElement, cw = {}, cols = kid(root, 'cols'), fp = kid(root, 'sheetFormatPr');
+  const dw = fp && fp.getAttribute('defaultColWidth') ? +fp.getAttribute('defaultColWidth') : 8.43;
+  if (cols) for (const c of kids(cols, 'col')) for (let i = +c.getAttribute('min'); i <= +c.getAttribute('max'); i++) cw[i] = +c.getAttribute('width');
+  const ms = xMerges(sh).map(m => mRef(m.getAttribute('ref')));
+  for (const row of xRows(sh)) {
+    const r = +row.getAttribute('r'); if (r < r1 || r > r2) continue;
+    let need = 0;
+    for (const c of kids(row, 'c')) {
+      const t = cText(W, c); if (!t) continue; const st = XS[+(c.getAttribute('s') || 0)] || {}, sz = (st.font || {}).sz || 11;
+      const [cc] = cref(c.getAttribute('r')), m = ms.find(q => q.r1 === r && q.c1 === cc); let w = 0; for (let k = cc; k <= (m ? m.c2 : cc); k++) w += cw[k] != null ? cw[k] : dw;
+      let lines = 0; for (const para of t.split('\n')) { let u = 0; for (const ch of para) u += (ch.charCodeAt(0) > 255 ? 1.75 : 0.95) * sz / 9; lines += Math.max(1, st.wrap ? Math.ceil(u / Math.max(1, w - 0.8)) : 1); }
+      need = Math.max(need, lines * sz * 1.32 + 5);
+    }
+    const cur = row.getAttribute('ht') ? +row.getAttribute('ht') : 15;
+    if (need > cur) { row.setAttribute('ht', Math.min(400, Math.ceil(need))); row.setAttribute('customHeight', '1'); }
+  }
+}
+function xMdw(W) {   // 기본 글꼴의 숫자 폭(px)
+  try { const f = kids(kid(W.styles.documentElement, 'fonts'), 'font')[0], sz = +kid(f, 'sz').getAttribute('val') || 11, nm = (kid(f, 'name') || { getAttribute: () => '' }).getAttribute('val') || '';
+    return Math.max(5, Math.round(sz * (/맑은|Malgun|굴림|Gulim|돋움|Dotum/i.test(nm) ? 0.73 : 0.64))); } catch (e) { return 7; }
+}
+function xFitIfClose(sh, pa) {   // 조금 넘치면 1쪽에 맞춤
+  const root = sh.doc.documentElement, ps = kid(root, 'pageSetup'), pm = kid(root, 'pageMargins'); if (!ps) return;
+  const G = xGeom(sh), land = ps.getAttribute('orientation') === 'landscape', PW = land ? 297 : 210, PH = land ? 210 : 297;
+  const mg = k => pm && pm.getAttribute(k) ? +pm.getAttribute(k) * 25.4 : 19;
+  let cw = 0, ch = 0; for (let c = pa.c1; c <= pa.c2; c++) cw += G.colPx(c) * 25.4 / 96; for (let r = pa.r1; r <= pa.r2; r++) ch += G.rowPt(r) * 25.4 / 72;
+  const sc = Math.min(1, (PW - mg('left') - mg('right')) / cw), ah = PH - mg('top') - mg('bottom');
+  if (ch * sc > ah && ch * sc <= ah * 1.3) { ps.setAttribute('fitToHeight', '1'); ps.setAttribute('fitToWidth', '1'); let sp = kid(root, 'sheetPr'); if (!sp) { sp = sh.doc.createElementNS(XNS, 'sheetPr'); root.insertBefore(sp, root.firstChild); } let pu = kid(sp, 'pageSetUpPr'); if (!pu) { pu = sh.doc.createElementNS(XNS, 'pageSetUpPr'); sp.appendChild(pu); } pu.setAttribute('fitToPage', '1'); }
+}
+/* 셀 크기 (EMU) */
+function xGeom(sh) {
+  const root = sh.doc.documentElement, fp = kid(root, 'sheetFormatPr');
+  const dw = fp && fp.getAttribute('defaultColWidth') ? +fp.getAttribute('defaultColWidth') : 8.43, dh = fp && fp.getAttribute('defaultRowHeight') ? +fp.getAttribute('defaultRowHeight') : 15;
+  const cw = {}; const cols = kid(root, 'cols'); if (cols) for (const c of kids(cols, 'col')) for (let i = +c.getAttribute('min'); i <= +c.getAttribute('max'); i++) cw[i] = +c.getAttribute('width');
+  const rh = {}; for (const row of xRows(sh)) if (row.getAttribute('ht')) rh[+row.getAttribute('r')] = +row.getAttribute('ht');
+  const mdw = xMdw(sh._W), colPx = c => { const w = cw[c] != null ? cw[c] : dw; return Math.trunc(((256 * w + Math.trunc(128 / mdw)) / 256) * mdw); };
+  const rowPt = r => rh[r] != null ? rh[r] : dh;
+  return { colPx, rowPt, colE: c => colPx(c) * 9525, rowE: r => rowPt(r) * 12700 };
+}
+/* 사진 자르기 → canvas */
+async function rpImg(blob, ar, maxW) {
+  let bmp; try { bmp = await createImageBitmap(blob); } catch (e) { bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(blob); }); }
+  const W0 = bmp.width, H0 = bmp.height; let sw = W0, sh = W0 / ar; if (sh > H0) { sh = H0; sw = H0 * ar; }
+  const w = Math.min(maxW, Math.round(sw)), h = Math.round(w / ar), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  cv.getContext('2d').drawImage(bmp, (W0 - sw) / 2, (H0 - sh) / 2, sw, sh, 0, 0, w, h); return cv;
+}
+const cvJpeg = (cv, q = 0.88) => new Promise(res => cv.toBlob(b => res(b), 'image/jpeg', q));
+/* 사진 넣기 위치 계산 (fixed: [cxE, cyE] 고정 크기, 없으면 칸에 맞춤) */
+function xPlace(G, s, fixed) {
+  let bw = 0, bh = 0; for (let c = s.c1; c <= s.c2; c++) bw += G.colE(c); for (let r = s.r1; r <= s.r2; r++) bh += G.rowE(r);
+  let cx, cy; const pad = 72000;
+  if (fixed) { [cx, cy] = fixed; const k = Math.min(1, (bw - pad) / cx, (bh - pad) / cy); cx *= k; cy *= k; } else { cx = bw - 2 * pad; cy = bh - 2 * pad; }
+  let ox = (bw - cx) / 2, oy = (bh - cy) / 2, c = s.c1, r = s.r1;
+  while (c < s.c2 && ox >= G.colE(c)) { ox -= G.colE(c); c++; }
+  while (r < s.r2 && oy >= G.rowE(r)) { oy -= G.rowE(r); r++; }
+  return { c, r, ox: Math.round(ox), oy: Math.round(oy), cx: Math.round(cx), cy: Math.round(cy) };
+}
+async function xAddPics(W, sh, pics) {   // pics: [{c,r,ox,oy,cx,cy,jpeg(Blob)}]
+  if (!pics.length) return;
+  const zip = W.zip, nfree = (pre, ext) => { let i = 1; while (zip.file(`${pre}${i}${ext}`)) i++; return i; };
+  const dn = nfree('xl/drawings/drawing', '.xml'), dpath = `xl/drawings/drawing${dn}.xml`;
+  let anchors = '', drels = '';
+  for (let i = 0; i < pics.length; i++) {
+    const p = pics[i], mi = nfree('xl/media/image', '.jpeg'); zip.file(`xl/media/image${mi}.jpeg`, await p.jpeg.arrayBuffer());
+    drels += `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${mi}.jpeg"/>`;
+    anchors += `<xdr:oneCellAnchor><xdr:from><xdr:col>${p.c - 1}</xdr:col><xdr:colOff>${p.ox}</xdr:colOff><xdr:row>${p.r - 1}</xdr:row><xdr:rowOff>${p.oy}</xdr:rowOff></xdr:from><xdr:ext cx="${p.cx}" cy="${p.cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="사진 ${i + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${i + 1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${p.cx}" cy="${p.cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
+  }
+  zip.file(dpath, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${XNR}">${anchors}</xdr:wsDr>`);
+  zip.file(`xl/drawings/_rels/drawing${dn}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="${XNP}">${drels}</Relationships>`);
+  const rp = sh.path.replace(/([^/]+)$/, '_rels/$1.rels'); let rd = zip.file(rp) ? xParse(await zip.file(rp).async('string')) : xParse(`<Relationships xmlns="${XNP}"/>`);
+  let k = 1; const ids = new Set(kids(rd.documentElement, 'Relationship').map(r => r.getAttribute('Id'))); while (ids.has('rId' + k)) k++;
+  const rel = rd.createElementNS(XNP, 'Relationship'); rel.setAttribute('Id', 'rId' + k); rel.setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing'); rel.setAttribute('Target', `../drawings/drawing${dn}.xml`); rd.documentElement.appendChild(rel);
+  zip.file(rp, xSer(rd));
+  const de = sh.doc.createElementNS(XNS, 'drawing'); de.setAttributeNS(XNR, 'r:id', 'rId' + k); xInsert(sh.doc.documentElement, de);
+  const ct = W.ct.documentElement;
+  if (!kids(ct, 'Default').some(d => d.getAttribute('Extension') === 'jpeg')) { const d = W.ct.createElementNS(ct.namespaceURI, 'Default'); d.setAttribute('Extension', 'jpeg'); d.setAttribute('ContentType', 'image/jpeg'); ct.insertBefore(d, ct.firstChild); }
+  const o = W.ct.createElementNS(ct.namespaceURI, 'Override'); o.setAttribute('PartName', '/' + dpath); o.setAttribute('ContentType', 'application/vnd.openxmlformats-officedocument.drawing+xml'); ct.appendChild(o);
+}
+async function xSave(W) {
+  const zip = W.zip;
+  for (const s of W.sheets) zip.file(s.path, xSer(s.doc));
+  // 개인 경로 흔적 제거
+  for (const a of [...W.wb.getElementsByTagName('*')].filter(e => e.localName === 'AlternateContent')) a.remove();
+  zip.file('xl/workbook.xml', xSer(W.wb)); zip.file('xl/_rels/workbook.xml.rels', xSer(W.rels)); zip.file('[Content_Types].xml', xSer(W.ct)); zip.file('xl/styles.xml', xSer(W.styles));
+  if (zip.file('xl/calcChain.xml')) { zip.remove('xl/calcChain.xml'); }
+  const ap = zip.file('docProps/app.xml'); if (ap) { const d = xParse(await ap.async('string')); for (const n of ['HeadingPairs', 'TitlesOfParts']) { const e = kid(d.documentElement, n); if (e) e.remove(); } zip.file('docProps/app.xml', xSer(d)); }
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+/* ---------- 보고서 만들기 ---------- */
+const RPT_SHEETS = { photo: ['사진대지'], month: ['월간보고서(실적)', '월간보고서(사진)'] };
+async function rptBuild(R, st) {
+  if (!rptInfoLoaded) await rptLoadInfo();
+  const tpl = await rptTpl(), W = await xOpen(tpl.buf), need = RPT_SHEETS[R.type];
+  const miss = need.filter(n => !W.sheets.some(s => s.name === n));
+  if (miss.length) throw new Error(`양식에 「${miss.join('」, 「')}」 시트가 없어요. 시트 이름을 확인해 주세요`);
+  st('사진 준비 중…');
+  const D = rptData(R), photos = await rptPhotos(R);
+  for (const s of W.sheets.map(s => s.name)) if (!need.includes(s) || (R.type === 'month' && s === '월간보고서(사진)' && !photos.length)) xRemoveSheet(W, s);
+  const out = [];   // PDF용 시트 모델
+  for (const sh of W.sheets) {
+    const pa = xPrintArea(W, sh); xTrim(sh, pa);
+    const G0 = k => k in D.G ? D.G[k] : undefined, slots = [];
+    if (sh.name === '월간보고서(실적)') {
+      const findRow = pre => { for (const row of xRows(sh)) for (const c of kids(row, 'c')) if (cText(W, c).includes('{' + pre + '.')) return +row.getAttribute('r'); return 0; };
+      for (const [pre, list] of [['공종', D.trades], ['일보', D.logs]]) {
+        const r = findRow(pre); if (!r) continue; xRepeatRow(sh, pa, r, Math.max(1, list.length));
+        for (let i = 0; i < Math.max(1, list.length); i++) xFill(W, sh, r + i, r + i, k => { if (k.startsWith(pre + '.')) { const it = list[i]; return it ? it[k.slice(pre.length + 1)] : ''; } return G0(k); }, slots, () => null);
+        xAutoHeight(W, sh, r, r + Math.max(1, list.length) - 1);
+      }
+      xFill(W, sh, 1, pa.r2, G0, slots, () => null);
+      xAutoHeight(W, sh, 1, pa.r2);
+    } else {
+      let cap = 0; for (const row of xRows(sh)) for (const c of kids(row, 'c')) { const m = /\{사진(\d+)\}/.exec(cText(W, c)); if (m) cap = Math.max(cap, +m[1]); }
+      cap = cap || 1; const pages = Math.max(1, Math.ceil(photos.length / cap)), H = pa.r2;
+      xDupPages(sh, pa, pages);
+      for (let p = 0; p < pages; p++) {
+        const it = k => photos[p * cap + k - 1];
+        xFill(W, sh, p * H + 1, (p + 1) * H, k => { const m = /^(일자|구분|공종|내용|위치)(\d+)$/.exec(k); if (m) { const x = it(+m[2]); return x ? x[m[1]] : ''; } return G0(k); }, slots, it);
+      }
+    }
+    xSetPrintArea(W, sh, pa);
+    if (sh.name === '월간보고서(실적)') xFitIfClose(sh, pa);
+    const G = xGeom(sh), fixed = sh.name === '월간보고서(사진)' ? [2880000, 1800000] : null, pics = [];
+    for (let i = 0; i < slots.length; i++) {
+      st(`사진 넣는 중… ${i + 1}/${slots.length}`);
+      const s = slots[i], pl = xPlace(G, s, fixed), cv = await rpImg(s.item.blob, pl.cx / pl.cy, 1400);
+      pics.push(Object.assign(pl, { jpeg: await cvJpeg(cv), cv }));
+    }
+    await xAddPics(W, sh, pics);
+    out.push({ sh, pa, G, pics });
+  }
+  return { W, out };
+}
+function rptName(R, ext) {
+  const s = R.from === R.to ? R.from : `${R.from}~${R.to.slice(R.from.slice(0, 4) === R.to.slice(0, 4) ? 5 : 0)}`;
+  const t = R.tid ? '_' + (tradeName(R.tid) || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, '').slice(0, 20) : '';
+  return (R.type === 'photo' ? `사진대지${t}_` : '월간보고서_') + s + '.' + ext;
+}
+let rptBusy = false;
+async function rptMake(fmt) {
+  if (rptBusy) return; const R = rpState(), stEl = $('#rp-st'), st = m => { if (stEl) stEl.textContent = m; };
+  if (R.type === 'photo' && !R.sel.length) return toast('사진을 1장 이상 골라 주세요');
+  if (R.type === 'month' && !cache.logs.some(l => l.date >= R.from && l.date <= R.to)) return toast('이 기간에 작업일보가 없어요');
+  rptBusy = true; document.querySelectorAll('#rp-xlsx,#rp-pdf').forEach(b => b.disabled = true);
+  try {
+    const { W, out } = await rptBuild(R, st);
+    if (fmt === 'xlsx') { st('엑셀 파일 만드는 중…'); const b = await xSave(W); st('✅ 엑셀 완성 · ' + Math.round(b.size / 1024) + 'KB'); dl(rptName(R, 'xlsx'), b); }
+    else { st('PDF 그리는 중…'); const b = await rptPdf(W, out, st); st('✅ PDF 완성 · ' + Math.round(b.size / 1024) + 'KB'); dl(rptName(R, 'pdf'), b); }
+  } catch (e) { console.error(e); st('⚠ ' + e.message); toast('보고서 만들기 실패: ' + e.message); }
+  finally { rptBusy = false; document.querySelectorAll('#rp-xlsx,#rp-pdf').forEach(b => b.disabled = false); }
+}
+
+/* ---------- PDF (양식 모양 그대로 그리기) ---------- */
+function xStyles(W) {
+  const st = W.styles.documentElement, col = e => { if (!e) return null; const rgb = e.getAttribute('rgb'); return rgb ? '#' + rgb.slice(-6) : null; };
+  const fonts = kids(kid(st, 'fonts'), 'font').map(f => ({ sz: kid(f, 'sz') ? +kid(f, 'sz').getAttribute('val') : 11, b: !!kid(f, 'b') && kid(f, 'b').getAttribute('val') !== '0', color: col(kid(f, 'color')) || '#000000' }));
+  const fills = kids(kid(st, 'fills'), 'fill').map(f => { const p = kid(f, 'patternFill'); return p && p.getAttribute('patternType') === 'solid' ? col(kid(p, 'fgColor')) : null; });
+  const W2 = { thin: 1, hair: 0.6, dotted: 1, dashed: 1, medium: 2, thick: 3, double: 2.5, mediumDashed: 2 };
+  const borders = kids(kid(st, 'borders'), 'border').map(b => { const o = {}; for (const s of ['left', 'right', 'top', 'bottom']) { const e = kid(b, s); o[s] = e && e.getAttribute('style') ? W2[e.getAttribute('style')] || 1 : 0; } return o; });
+  return kids(kid(st, 'cellXfs'), 'xf').map(x => { const a = kid(x, 'alignment'); return { font: fonts[+x.getAttribute('fontId') || 0] || fonts[0], fill: fills[+x.getAttribute('fillId') || 0], bd: borders[+x.getAttribute('borderId') || 0] || {}, h: a ? a.getAttribute('horizontal') : null, v: a ? a.getAttribute('vertical') : null, wrap: a ? a.getAttribute('wrapText') === '1' : false }; });
+}
+function rpWrap(ctx, text, maxW) {
+  const out = [];
+  for (const para of String(text).split('\n')) {
+    let line = '';
+    for (const ch of para) { const t = line + ch; if (line && ctx.measureText(t).width > maxW) { const sp = line.lastIndexOf(' '); if (sp > 0 && sp > line.length - 8) { out.push(line.slice(0, sp)); line = line.slice(sp + 1) + ch; } else { out.push(line); line = ch; } } else line = t; }
+    out.push(line);
+  }
+  return out;
+}
+async function rptPdf(W, out, st) {
+  const XS = xStyles(W), DPI = 150, PX = DPI / 25.4, pagesOut = [];
+  const FONT = '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif';
+  for (const { sh, pa, G, pics } of out) {
+    const root = sh.doc.documentElement, ps = kid(root, 'pageSetup'), pm = kid(root, 'pageMargins'), po = kid(root, 'printOptions');
+    const land = ps && ps.getAttribute('orientation') === 'landscape', PW = land ? 297 : 210, PH = land ? 210 : 297;
+    const mg = k => pm && pm.getAttribute(k) ? +pm.getAttribute(k) * 25.4 : (k === 'left' || k === 'right' ? 17.8 : 19.1);
+    const L = mg('left'), Rt = mg('right'), T = mg('top'), B = mg('bottom'), aw = PW - L - Rt, ah = PH - T - B;
+    const cmm = c => G.colPx(c) * 25.4 / 96, rmm = r => G.rowPt(r) * 25.4 / 72;
+    let cw = 0; for (let c = pa.c1; c <= pa.c2; c++) cw += cmm(c);
+    const fit = ps && sh.doc.getElementsByTagName('pageSetUpPr')[0] && sh.doc.getElementsByTagName('pageSetUpPr')[0].getAttribute('fitToPage') === '1';
+    let chh = 0; for (let r = pa.r1; r <= pa.r2; r++) chh += rmm(r);
+    const fh = fit && ps.getAttribute('fitToHeight') === '1';
+    const sc = fit ? Math.min(1, aw / cw, fh ? ah / chh : 1) : (ps && ps.getAttribute('scale') ? +ps.getAttribute('scale') / 100 : 1);
+    const hc = po && po.getAttribute('horizontalCentered') === '1', x0 = L + (hc ? (aw - cw * sc) / 2 : 0);
+    const brk = new Set(); const rb = kid(root, 'rowBreaks'); if (rb) for (const b of kids(rb, 'brk')) brk.add(+b.getAttribute('id'));
+    const segs = []; let a = pa.r1, hsum = 0;
+    for (let r = pa.r1; r <= pa.r2; r++) { const h = rmm(r) * sc; if (r > a && hsum + h > ah + 1) { segs.push([a, r - 1]); a = r; hsum = 0; } hsum += h; if (brk.has(r)) { segs.push([a, r]); a = r + 1; hsum = 0; } }
+    if (a <= pa.r2) segs.push([a, pa.r2]);
+    const cells = {}; for (const row of xRows(sh)) for (const c of kids(row, 'c')) { const [cc, rr] = cref(c.getAttribute('r')); cells[rr + ',' + cc] = { t: cText(W, c), s: +(c.getAttribute('s') || 0) }; }
+    const ms = xMerges(sh).map(m => mRef(m.getAttribute('ref'))), inM = {}; for (const m of ms) for (let r = m.r1; r <= m.r2; r++) for (let c = m.c1; c <= m.c2; c++) inM[r + ',' + c] = m;
+    const xs = [x0]; for (let c = pa.c1; c <= pa.c2; c++) xs.push(xs[xs.length - 1] + cmm(c) * sc); const X = c => xs[c - pa.c1];
+    for (const [r1, r2] of segs) {
+      st(`PDF 그리는 중… ${pagesOut.length + 1}쪽`);
+      const cv = document.createElement('canvas'); cv.width = Math.round(PW * PX); cv.height = Math.round(PH * PX);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.scale(PX, PX);
+      const ys = [T]; for (let r = r1; r <= r2; r++) ys.push(ys[ys.length - 1] + rmm(r) * sc); const Y = r => ys[r - r1];
+      const boxes = [];
+      for (let r = r1; r <= r2; r++) for (let c = pa.c1; c <= pa.c2; c++) {
+        const m = inM[r + ',' + c]; if (m && (m.r1 !== r || m.c1 !== c)) continue;
+        const rr2 = m ? Math.min(m.r2, r2) : r, cc2 = m ? Math.min(m.c2, pa.c2) : c, ce = cells[r + ',' + c] || { t: '', s: 0 };
+        boxes.push({ r, c, r2: rr2, c2: cc2, x: X(c), y: Y(r), w: X(cc2 + 1) - X(c), h: Y(rr2 + 1) - Y(r), ce, sty: XS[ce.s] || XS[0] || { font: { sz: 11, color: '#000' }, bd: {} }, m });
+      }
+      for (const b of boxes) if (b.sty.fill) { g.fillStyle = b.sty.fill; g.fillRect(b.x, b.y, b.w, b.h); }
+      for (const b of boxes) {
+        if (b.ce.t === '' || b.ce.t == null) continue;
+        const f = b.sty.font, fpx = f.sz * 25.4 / 72 * sc; g.font = `${f.b ? '700 ' : ''}${fpx}px ${FONT}`; g.fillStyle = f.color || '#000'; g.textBaseline = 'middle';
+        const isNum = !isNaN(+b.ce.t) && b.ce.t.trim() !== '', h = b.sty.h || (isNum ? 'right' : 'left'), pad = 0.8 * sc;
+        let w = b.w; if (!b.m && !b.sty.wrap && h === 'left') { let c = b.c + 1; while (c <= pa.c2 && !(cells[b.r + ',' + c] || {}).t && !inM[b.r + ',' + c]) { w += X(c + 1) - X(c); c++; } }
+        const lines = b.sty.wrap ? rpWrap(g, b.ce.t, w - 2 * pad) : String(b.ce.t).split('\n'), lh = fpx * 1.3, th = lines.length * lh;
+        const v = b.sty.v || 'bottom', ty = v === 'center' ? b.y + (b.h - th) / 2 + lh / 2 : v === 'top' ? b.y + pad + lh / 2 : b.y + b.h - pad - th + lh / 2;
+        g.save(); g.beginPath(); g.rect(b.x, b.y, w, b.h); g.clip(); g.textAlign = h === 'center' || h === 'centerContinuous' ? 'center' : h === 'right' ? 'right' : 'left';
+        const tx = g.textAlign === 'center' ? b.x + b.w / 2 : g.textAlign === 'right' ? b.x + b.w - pad : b.x + pad;
+        lines.forEach((ln, i) => g.fillText(ln, tx, ty + i * lh)); g.restore();
+      }
+      for (const p of pics) {
+        const pr = p.r; if (pr < r1 || pr > r2) continue;
+        const x = X(p.c) + p.ox / 36000 * sc, y = Y(pr) + p.oy / 36000 * sc;
+        g.drawImage(p.cv, x, y, p.cx / 36000 * sc, p.cy / 36000 * sc);
+      }
+      g.strokeStyle = '#000'; g.lineCap = 'square';
+      const line = (w, x1, y1, x2, y2) => { if (!w) return; g.lineWidth = w * 0.2 * sc; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+      const sty = (r, c) => { const ce = cells[r + ',' + c]; return (XS[ce ? ce.s : 0] || {}).bd || {}; };
+      for (const b of boxes) {
+        line(sty(b.r, b.c).top, b.x, b.y, b.x + b.w, b.y);
+        line(sty(b.r, b.c).left, b.x, b.y, b.x, b.y + b.h);
+        line(sty(b.r, b.c2).right, b.x + b.w, b.y, b.x + b.w, b.y + b.h);
+        line(sty(b.r2, b.c).bottom, b.x, b.y + b.h, b.x + b.w, b.y + b.h);
+      }
+      pagesOut.push({ cv, wpt: PW / 25.4 * 72, hpt: PH / 25.4 * 72 });
+    }
+  }
+  st('PDF 묶는 중…');
+  const imgs = []; for (const p of pagesOut) imgs.push({ jpg: new Uint8Array(await (await cvJpeg(p.cv, 0.85)).arrayBuffer()), w: p.cv.width, h: p.cv.height, wpt: p.wpt, hpt: p.hpt });
+  return pdfFromJpegs(imgs);
+}
+function pdfFromJpegs(pages) {
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n`); body(); put('\nendobj\n'); };
+  put('%PDF-1.4\n'); put(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  const N = pages.length, kidsRef = pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+  obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => put(`<< /Type /Pages /Kids [${kidsRef}] /Count ${N} >>`));
+  pages.forEach((p, i) => {
+    const pn = 3 + i * 3, cn = pn + 1, im = pn + 2, cs = `q ${p.wpt.toFixed(2)} 0 0 ${p.hpt.toFixed(2)} 0 0 cm /Im0 Do Q`;
+    obj(pn, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.wpt.toFixed(2)} ${p.hpt.toFixed(2)}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${cn} 0 R >>`));
+    obj(cn, () => put(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(im, () => { put(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpg.length} >>\nstream\n`); put(p.jpg); put('\nendstream'); });
+  });
+  const xref = len, n = 3 + N * 3;
+  put(`xref\n0 ${n}\n0000000000 65535 f \n`); for (let i = 1; i < n; i++) put(String(offs[i]).padStart(10, '0') + ' 00000 n \n');
+  put(`trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
+/* ---------- 설정: 보고서 양식 ---------- */
+function rptSetHTML() {
+  return `<h2>📄 보고서 양식</h2>
+  <div class="card"><div class="m">현재 양식: <b id="rt-name">…</b></div>
+    <div class="btns"><label class="btn">📥 양식 엑셀 등록·교체<input id="rt-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></label><button class="btn ghost" id="rt-get">📤 지금 양식 받기</button><button class="btn ghost" id="rt-reset">기본 양식으로</button></div>
+    <small class="hint">시트 이름은 <b>사진대지 / 월간보고서(실적) / 월간보고서(사진)</b>. 노란 칸의 <b>{공사명}, {사진1}, {일자1}, {공종.이름}, {일보.일자}</b> 같은 표시만 앱이 채워요. 양식은 이 기기에만 저장되고 업무 백업에 함께 들어가요.</small></div>
+  <div class="card"><label style="margin-top:0">공사명 <small class="hint">— {공사명} 칸에 들어가요</small></label><input id="rt-proj" type="text" value="${esc(rptInfo.proj)}" placeholder="예: ○○선 ○○공사">
+    <label>작성자 <small class="hint">— {작성자} 칸</small></label><input id="rt-auth" type="text" value="${esc(rptInfo.author)}" placeholder="이름">
+    <button class="btn block" id="rt-save" style="margin-top:12px">💾 저장</button></div>`;
+}
+function bindRptSet() {
+  rptTpl().then(t => { const e = $('#rt-name'); if (e) e.textContent = t.custom ? `${t.name} (${new Date(t.at).toLocaleDateString('ko-KR')} 등록)` : t.name; });
+  on2('rt-save', async () => { rptInfo = { proj: $('#rt-proj').value.trim(), author: $('#rt-auth').value.trim() }; await dbPut('meta', { k: 'rptInfo', v: rptInfo }); toast('저장했어요'); });
+  on2('rt-get', async () => { const t = await rptTpl(); dl(t.custom ? t.name : '현장앱_보고서양식.xlsx', new Blob([t.buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); });
+  on2('rt-reset', async () => { if (!confirm('등록한 양식을 지우고 앱 기본 양식을 쓸까요?')) return; await dbDel('meta', 'rptTpl'); toast('기본 양식으로 바꿨어요'); render(); });
+  on2('rt-file', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const W = await xOpen(await f.arrayBuffer()), names = W.sheets.map(s => s.name), ok = Object.values(RPT_SHEETS).flat().filter(n => names.includes(n));
+      if (!ok.length) throw new Error('「사진대지」나 「월간보고서(실적)」 같은 시트가 없어요');
+      let proj = '';
+      const sd = W.sheets.find(s => s.name === '사진대지') || W.sheets[0];
+      for (const row of xRows(sd)) { const cs = kids(row, 'c'); for (let i = 0; i < cs.length - 1; i++) if (cText(W, cs[i]).replace(/\s/g, '') === '공사명') { for (let j = i + 1; j < cs.length; j++) { const v = cText(W, cs[j]).trim(); if (v) { if (!v.includes('{')) proj = v; break; } } } }
+      await dbPut('meta', { k: 'rptTpl', blob: new Blob([await f.arrayBuffer()], { type: f.type || 'application/octet-stream' }), name: f.name, at: Date.now() });
+      if (proj && !rptInfo.proj) { rptInfo.proj = proj; await dbPut('meta', { k: 'rptInfo', v: rptInfo }); }
+      const lack = Object.values(RPT_SHEETS).flat().filter(n => !names.includes(n));
+      toast(`양식 등록 완료 (${ok.join(', ')})${lack.length ? ' · 없는 시트: ' + lack.join(', ') : ''}`); render();
+    } catch (err) { toast('양식 등록 실패: ' + err.message); }
+  }, 'change');
+}
+
 /* 도면 실적 입력 → 그날 작업일보 합계 */
 const r6 = n => Math.round(n * 1e6) / 1e6;
 const logOfDate = d => cache.logs.find(l => l.date === d);
@@ -2627,7 +3162,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '2.6 (2026-12-04)';
+const APP_VER = '2.7 (2026-12-04)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -2683,12 +3218,14 @@ function bind() {
   const on = (id, fn, ev = 'click') => { const e = $('#' + id); if (!e) return; const k = '_on_' + ev; if (e[k]) e.removeEventListener(ev, e[k]); e[k] = fn; e.addEventListener(ev, fn); };
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   on('p-cut', e => { state.cut = e.target.value || ''; render(); }, 'change');
+  on('p-month', async () => { const [f, t] = rpRange('month'); state.rp = Object.assign(rpState(), { type: 'month', from: f, to: t }); rpPrune(); await go('log'); state.sub = 'report'; render(); window.scrollTo(0, 0); });
   if (state.tab === 'home') {
     document.querySelectorAll('[data-openlog]').forEach(el => el.onclick = () => { state.tab = 'log'; startLog(el.dataset.openlog); });
     document.querySelectorAll('[data-golist]').forEach(el => el.onclick = () => { state.tab = 'log'; state.sub = 'list'; render(); window.scrollTo(0, 0); });
   }
   if (state.tab === 'log') {
     document.querySelectorAll('[data-sub]').forEach(b => b.onclick = async () => { const to = b.dataset.sub; if (to === 'input' && state.sub === 'input' && form && form.isNew) return; if (!(await leaveLogOK())) return; state.sub = to; form = null; if (to === 'input') return startLog(); render(); });
+    if (state.sub === 'report') bindReport();
     if (state.sub === 'input' && form) {
       on('f-save', () => saveLog()); on('f-new', async () => { if (await leaveLogOK()) startLog(); }); on('f-del', deleteLog);
       on('f-revert', async () => { if (!confirm('저장하지 않은 수정 내용을 버리고 저장된 일보로 되돌릴까요?')) return; const id = form.log.id; await dbDel('meta', 'draft-' + id); startLog(id); });
@@ -2728,7 +3265,7 @@ function bind() {
   if (state.tab === 'data') {
     on('d-json', () => exportJSON('all')); on('d-json-w', () => exportJSON('work')); on('d-json-p', () => exportJSON('personal')); on('pa-go', archivePhotos); on('sc-run', selfCheck); on('pa-m', () => render(), 'change'); on('d-csv1', exportLogCSV); on('d-csv2', exportJournalCSV); on('d-csv3', exportProgCSV); 
     on('d-import', e => { if (e.target.files[0]) importJSON(e.target.files[0]); e.target.value = ''; }, 'change');
-    bindGd(on); bindCharSlots();
+    bindGd(on); bindCharSlots(); if (state.dsec === 'rpt') bindRptSet();
     document.querySelectorAll('[data-dsec]').forEach(b => b.onclick = () => { state.dsec = b.dataset.dsec; render(); window.scrollTo(0, 0); });
     document.querySelectorAll('[data-thm]').forEach(b => b.onclick = () => { setTheme(b.dataset.thm); render(); });
   }
@@ -2780,7 +3317,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     const hc = await dbGet('meta', 'hbChecked'); hbChecked = hc ? hc.v : 0;
     for (const h of cache.hbs) if (!h.no && h.fname) { const inf = parseHbName(h.fname); if (inf.no && !cache.hbs.some(x => x.no === inf.no)) { Object.assign(h, { no: inf.no, title: inf.title, rev: inf.rev, date: inf.date }); await dbPut('hbs', h); } }
     const gm = await dbGet('meta', 'gdrive'); gdrive = Object.assign({ url: '', key: '', auto: true }, gm ? gm.v : {}); if (!gdrive.key) { gdrive.key = gdKeyNew(); await gdSave(); }
-    await loadCharImgs();
+    await loadCharImgs(); await rptLoadInfo();
     try { for (const m of await dbAll('meta')) if (m.k === 'draft' || m.k.startsWith('draft-')) await dbDel('meta', m.k); } catch (e) { }
     const tp = await dbGet('meta', 'starTpl'); if (tp && Array.isArray(tp.v) && tp.v.length) starTpl = tp.v;
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
