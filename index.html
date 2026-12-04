@@ -64,10 +64,6 @@ nav button.on{color:var(--pri);font-weight:700}
 .ph img{display:block;width:100%;height:110px;object-fit:cover}
 .ph input,.ph select{border:0;border-top:1px solid var(--line);border-radius:0;padding:8px;font-size:14px;width:100%;background:transparent}
 .ph button{width:100%;border:0;border-top:1px solid var(--line);background:transparent;color:var(--bad);padding:6px;font-size:13px}
-.rrow{display:grid;grid-template-columns:1fr 88px 88px 40px;gap:6px;margin-bottom:6px}
-.rrow input,.rrow select{padding:10px 8px}
-.rrow button{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--bad)}
-.rhead{display:grid;grid-template-columns:1fr 88px 88px 40px;gap:6px;font-size:12px;color:var(--sub)}
 .rcard{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--bg)}
 .rtop{display:flex;gap:8px}
 .r-pick{flex:1;min-height:46px;text-align:left;border:1px solid var(--pri);border-radius:10px;background:var(--card);color:var(--tx);padding:8px 12px;font-size:15px}
@@ -122,9 +118,6 @@ details.ckbox summary{font-weight:700;min-height:30px;cursor:pointer}
 .ckb.ok{background:#e3f4ea;color:var(--ok)}.ckb.ng{background:#fdecea;color:var(--bad)}.ckb.na{background:var(--line);color:var(--sub)}
 .bar{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px}
 .bar i{display:block;height:10px;border-radius:5px;background:var(--pri)}
-.pb{height:12px;background:var(--line);border-radius:6px;overflow:hidden;position:relative}
-.pb i{display:block;height:100%;background:var(--pri)}
-.pb u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--bad)}
 .big{font-size:38px;font-weight:800;line-height:1.1}
 .kv{display:flex;justify-content:space-between;font-size:14px;color:var(--sub);margin-top:6px;gap:8px;flex-wrap:wrap}
 .pos{color:var(--ok);font-weight:700}.neg{color:var(--bad);font-weight:700}
@@ -139,14 +132,9 @@ small.hint{color:var(--sub);font-size:13px}
 header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:var(--card);border-bottom:1px solid var(--line);padding:8px 14px;padding-top:calc(8px + env(safe-area-inset-top))}
 header button{border:1px solid var(--line);background:var(--bg);border-radius:12px;width:48px;height:44px;font-size:22px}
 header b{font-size:18px}
-.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px}
-.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:112px;border:1px solid var(--line);border-radius:16px;background:var(--card);font-size:18px;font-weight:700;cursor:pointer}
-.tile span{font-size:34px}
 .sumrow{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .sumrow .card{margin-bottom:0}
 .dn{display:flex;align-items:center;gap:14px}
-.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
-.dgrid .card{margin-bottom:0}
 .vw{position:fixed;inset:0;z-index:20;background:#2b2f36;display:flex;flex-direction:column;color:#fff;touch-action:none}
 .vbar,.vtools{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#1b1f24;flex-wrap:wrap}
 .vbar{padding-top:calc(6px + env(safe-area-inset-top))}
@@ -202,24 +190,11 @@ header .hd-d{font-size:14px;opacity:.8;white-space:nowrap}
 #hd-cloud.on{display:inline-block}
 .hero{background:linear-gradient(135deg,var(--hd),var(--hd2) 60%,#2554a3);color:#fff;border-radius:20px;padding:18px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:12px;box-shadow:var(--sh)}
 .hero .hx{flex:1;min-width:220px}
-.hero .hd1{font-size:14px;opacity:.75}
-.hero .hd2{font-size:24px;font-weight:800;margin:2px 0 10px;letter-spacing:-.3px}
 .hero .btn{background:var(--acc);color:#1b1205;box-shadow:0 2px 8px rgba(240,140,0,.35)}
 .hero .btn.done{background:rgba(255,255,255,.15);color:#fff;box-shadow:none}
 .hero svg circle:first-child{stroke:rgba(255,255,255,.18)}
 .hero svg circle:nth-child(2){stroke:var(--acc)}
 .hero svg text{fill:#fff}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
-.stat{background:var(--card);border-radius:14px;padding:12px;box-shadow:var(--sh);border:1px solid transparent;min-width:0;cursor:pointer;text-align:left;color:var(--tx)}
-.stat .l{font-size:12px;color:var(--sub);font-weight:600}
-.stat .v{font-size:19px;font-weight:800;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stat .s{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stat.warn .v{color:var(--warn)}.stat.good .v{color:var(--ok)}
-@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
-.tiles{grid-template-columns:repeat(3,1fr);gap:10px}
-.tile{min-height:104px;border:1px solid transparent;box-shadow:var(--sh);font-size:16px;color:var(--tx);gap:8px}
-.tile span{font-size:26px;width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:var(--ic,var(--pri-soft))}
-.tile:active,.stat:active{transform:scale(.98)}
 .sec-h{display:flex;justify-content:space-between;align-items:center;margin:16px 2px 8px;font-size:14px;font-weight:700;color:var(--sub)}
 .sec-h button{border:0;background:none;color:var(--pri);font-weight:700;font-size:14px}
 .rl{display:flex;gap:12px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer}
@@ -432,7 +407,6 @@ const state = { tab: 'home', sub: 'input', q: '', tagFilter: '', onlyStar: false
 let form = null, jform = null, mform = null, lastBackup = 0;
 const TAGS = ['안전', '품질', '시공', '소통·보고', '서류·기록', '시간관리', '기타'];
 const KINDS = ['시공전', '시공중', '시공후', '검측', '안전', '특이', '기타'];
-const WEATHER = ['', '맑음', '흐림', '비', '눈', '기타'];
 
 /* ---------- 공정률 계산 ---------- */
 function calcProgress(cut) {
@@ -487,8 +461,8 @@ async function startLog(id) {
   } else {
     log = { id: uid(), date: today(), mgr: '', crew: '', eqF: '', eqE: '', eqEtc: '', section: '', progress: '', results: cache.trades.length ? [{ tradeId: '', inQty: '', setQty: '' }] : [], drawing: '', drawingNote: '', special: '', photoIds: [] };
   }
-  let restored = false, removed = [];
-  form = { log, isNew: !id, photos, removed, restored };
+  const removed = [];
+  form = { log, isNew: !id, photos, removed };
   ckMigrate(form.log); form.orig = logSig(); state.ckFac = ''; state.ckInst = ''; state.ckOpen = false; state.lstep = 1;
   state.tab = 'log'; state.sub = 'input';
   render(); window.scrollTo(0, 0);
@@ -778,7 +752,7 @@ function ckRefOpen(fac, kw) {
   });
 }
 function bindChecks() {
-  const redraw = () => { state.ckOpen = true; $('#chk').innerHTML = checksHTML(); bindChecks(); saveDraft(); };
+  const redraw = () => { state.ckOpen = true; $('#chk').innerHTML = checksHTML(); bindChecks(); };
   const l = form.log;
   const newInst = (fac, from) => { const n = l.ckI.filter(x => x.fac === fac).length + 1, base = from ? from.name.replace(/\s*\d+\s*호?$/, '') : ''; const x = { iid: uid(), fac, name: from ? `${base || ckFacOf(fac).name} ${n}${/호$/.test(from.name) ? '호' : ''}`.trim() : `${ckFacOf(fac).name} ${n}`, sta: '', opt: from ? Object.assign({}, from.opt) : {}, ck: {} }; l.ckI.push(x); state.ckInst = x.iid; return x; };
   document.querySelectorAll('[data-ckf]').forEach(b => b.onclick = () => { collectLog(); const f = b.dataset.ckf; state.ckFac = state.ckFac === f ? '' : f; if (state.ckFac && !l.ckI.some(x => x.fac === f)) newInst(f); state.ckInst = (l.ckI.find(x => x.fac === state.ckFac) || {}).iid; redraw(); });
@@ -882,7 +856,7 @@ function logFormHTML() {
     <h3>입력 내용 확인</h3><div class="card" id="lsum">${n === 4 ? lsumHTML() : ''}</div>
     <div class="btns">
       <button class="btn" id="f-save">💾 저장</button>
-      ${form.isNew ? '' : `${form.restored ? '<button class="btn ghost" id="f-revert">↺ 저장된 내용으로 되돌리기</button>' : ''}<button class="btn ghost" id="f-new">새 일보</button><button class="btn danger" id="f-del">삭제</button>`}
+      ${form.isNew ? '' : `<button class="btn ghost" id="f-new">새 일보</button><button class="btn danger" id="f-del">삭제</button>`}
     </div>`)}
   ${lbarHTML()}`;
 }
@@ -1386,7 +1360,6 @@ function setTheme(t) {
   if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
   updHeader();
 }
-function themeHTML() { const t = getTheme(); return `<h2>🎨 화면</h2><div class="card"><div class="thm">${Object.entries(THEMES).map(([k, v]) => `<button data-thm="${k}" class="${t === k ? 'on' : ''}">${v}</button>`).join('')}</div><small class="hint" style="display:block;margin-top:8px">자동은 아이패드 설정(라이트/다크)을 따라가요. 터널에서는 「어둡게」가 눈이 편해요. 위쪽 🌗 버튼으로도 바꿀 수 있어요.</small></div>`; }
 function updHeader() {
   const t = getTheme(), b = $('#hd-theme'); if (b) b.textContent = THEMES[t].split(' ')[0];
   const dt = $('#hd-date'); if (dt) { const d = new Date(); dt.textContent = `${d.getMonth() + 1}/${d.getDate()}(${DOW[d.getDay()]})`; }
@@ -1523,10 +1496,6 @@ function dataHTML() {
 const CHAR_SVG = {"log_on": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 78L98 80\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><rect x=\"94\" y=\"62\" width=\"22\" height=\"28\" rx=\"3\" fill=\"#E5E7EB\"/><rect x=\"100\" y=\"59\" width=\"10\" height=\"6\" rx=\"2\" fill=\"#FFB000\"/><path d=\"M98 72h14M98 78h14M98 84h9\" stroke=\"#9CA3AF\" stroke-width=\"2\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M45 52q5-6 10 0M65 52q5-6 10 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M50 58q10 10 20 0z\" fill=\"#1B1F24\"/><circle cx=\"42\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"78\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"11\" fill=\"#22C55E\" opacity=\".3\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#22C55E\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "log_off": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 78L98 80\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><rect x=\"94\" y=\"62\" width=\"22\" height=\"28\" rx=\"3\" fill=\"#E5E7EB\"/><rect x=\"100\" y=\"59\" width=\"10\" height=\"6\" rx=\"2\" fill=\"#FFB000\"/><path d=\"M98 72h14M98 78h14M98 84h9\" stroke=\"#9CA3AF\" stroke-width=\"2\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><circle cx=\"50\" cy=\"50\" r=\"3.5\" fill=\"#1B1F24\"/><circle cx=\"70\" cy=\"50\" r=\"3.5\" fill=\"#1B1F24\"/><path d=\"M53 58q7 5 14 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"11\" fill=\"#FFB000\" opacity=\".3\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#FFB000\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "prog_on": "<svg role=\"img\" aria-label=\"뚜벅이\" width=\"132\" height=\"82\" viewBox=\"0 0 160 100\"><path d=\"M0 88h160\" stroke=\"#5B6370\" stroke-width=\"3\"/><rect x=\"6\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"28\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"50\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"72\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"94\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"116\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"138\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><path d=\"M4 46h18M0 56h20M6 66h14\" stroke=\"#9BA3AE\" stroke-width=\"3\" stroke-linecap=\"round\" opacity=\".7\"/><path d=\"M128 52l32-10v28z\" fill=\"#FFF6D5\" opacity=\".22\"/><circle cx=\"78\" cy=\"18\" r=\"9\" fill=\"#FFB000\" opacity=\".3\"/><rect x=\"72\" y=\"12\" width=\"12\" height=\"10\" rx=\"4\" fill=\"#FFB000\"/><rect x=\"46\" y=\"22\" width=\"64\" height=\"14\" rx=\"6\" fill=\"#E59A00\"/><rect x=\"30\" y=\"32\" width=\"98\" height=\"44\" rx=\"13\" fill=\"#FFB000\"/><rect x=\"44\" y=\"40\" width=\"50\" height=\"24\" rx=\"8\" fill=\"#1A1D23\"/><circle cx=\"60\" cy=\"52\" r=\"4.5\" fill=\"#fff\"/><circle cx=\"76\" cy=\"52\" r=\"4.5\" fill=\"#fff\"/><circle cx=\"61.5\" cy=\"52.5\" r=\"2\" fill=\"#111\"/><circle cx=\"77.5\" cy=\"52.5\" r=\"2\" fill=\"#111\"/><path d=\"M63 59q5 3 10 0\" stroke=\"#fff\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"120\" cy=\"54\" r=\"5\" fill=\"#FFF6D5\"/><rect x=\"30\" y=\"66\" width=\"98\" height=\"6\" fill=\"#1A1D23\" opacity=\".35\"/><circle cx=\"52\" cy=\"78\" r=\"9\" fill=\"#2B3038\" stroke=\"#5B6370\" stroke-width=\"2\"/><circle cx=\"52\" cy=\"78\" r=\"3\" fill=\"#9CA3AF\"/><circle cx=\"106\" cy=\"78\" r=\"9\" fill=\"#2B3038\" stroke=\"#5B6370\" stroke-width=\"2\"/><circle cx=\"106\" cy=\"78\" r=\"3\" fill=\"#9CA3AF\"/></svg>", "prog_off": "<svg role=\"img\" aria-label=\"뚜벅이\" width=\"132\" height=\"82\" viewBox=\"0 0 160 100\"><path d=\"M0 88h160\" stroke=\"#5B6370\" stroke-width=\"3\"/><rect x=\"6\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"28\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"50\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"72\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"94\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"116\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"138\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><circle cx=\"78\" cy=\"18\" r=\"9\" fill=\"#FFB000\" opacity=\".3\"/><rect x=\"72\" y=\"12\" width=\"12\" height=\"10\" rx=\"4\" fill=\"#FFB000\"/><rect x=\"46\" y=\"22\" width=\"64\" height=\"14\" rx=\"6\" fill=\"#E59A00\"/><rect x=\"30\" y=\"32\" width=\"98\" height=\"44\" rx=\"13\" fill=\"#FFB000\"/><rect x=\"44\" y=\"40\" width=\"50\" height=\"24\" rx=\"8\" fill=\"#1A1D23\"/><path d=\"M55 52h10M71 52h10\" stroke=\"#fff\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M63 59q5 3 10 0\" stroke=\"#fff\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"120\" cy=\"54\" r=\"5\" fill=\"#FFF6D5\"/><rect x=\"30\" y=\"66\" width=\"98\" height=\"6\" fill=\"#1A1D23\" opacity=\".35\"/><circle cx=\"52\" cy=\"78\" r=\"9\" fill=\"#2B3038\" stroke=\"#5B6370\" stroke-width=\"2\"/><circle cx=\"52\" cy=\"78\" r=\"3\" fill=\"#9CA3AF\"/><circle cx=\"106\" cy=\"78\" r=\"9\" fill=\"#2B3038\" stroke=\"#5B6370\" stroke-width=\"2\"/><circle cx=\"106\" cy=\"78\" r=\"3\" fill=\"#9CA3AF\"/></svg>", "hb_on": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M44 43l9 4M76 43l-9 4\" stroke=\"#1B1F24\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"51\" r=\"3.5\" fill=\"#1B1F24\"/><circle cx=\"70\" cy=\"51\" r=\"3.5\" fill=\"#1B1F24\"/><ellipse cx=\"60\" cy=\"61\" rx=\"4\" ry=\"5\" fill=\"#1B1F24\"/><circle cx=\"44\" cy=\"90\" r=\"11\" fill=\"#EF4444\" opacity=\".3\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#EF4444\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M90 72L102 44\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><rect x=\"92\" y=\"14\" width=\"24\" height=\"24\" rx=\"5\" fill=\"#EF4444\"/><path d=\"M104 20v9M104 33v.5\" stroke=\"#fff\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>", "hb_off": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 80L96 80\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M94 68h12v22H94zM106 68h12v22h-12z\" fill=\"#14B8A6\" stroke=\"#0F766E\" stroke-width=\"1.5\"/><path d=\"M106 68v22\" stroke=\"#E6FFFA\" stroke-width=\"1.5\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M45 52q5-6 10 0M65 52q5-6 10 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M50 58q10 10 20 0z\" fill=\"#1B1F24\"/><circle cx=\"42\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"78\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"11\" fill=\"#22C55E\" opacity=\".3\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#22C55E\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "draw": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 78L96 78\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><rect x=\"92\" y=\"62\" width=\"28\" height=\"22\" rx=\"2\" fill=\"#DBEAFE\"/><path d=\"M92 69h28M92 76h28M100 62v22M110 62v22\" stroke=\"#60A5FA\" stroke-width=\"1\"/><path d=\"M96 80l8-12 8 8\" stroke=\"#1D4ED8\" stroke-width=\"2\" fill=\"none\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M45 52q5-6 10 0M65 52q5-6 10 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M50 58q10 10 20 0z\" fill=\"#1B1F24\"/><circle cx=\"42\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"78\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"11\" fill=\"#22C55E\" opacity=\".3\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#22C55E\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "lesson": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 72L100 52\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"104\" cy=\"36\" r=\"14\" fill=\"#FFB000\" opacity=\".25\"/><circle cx=\"104\" cy=\"36\" r=\"8\" fill=\"#FFB000\"/><rect x=\"100\" y=\"43\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#9CA3AF\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M45 51q5 4 10 0M65 51q5 4 10 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M54 59q6 4 12 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "bk_ok": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 74L100 58\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M96 46h20a7 7 0 0 0 0-14 10 10 0 0 0-19-2 7 7 0 0 0-1 16z\" fill=\"#E5E7EB\"/><path d=\"M101 39l4 4 7-8\" stroke=\"#22C55E\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M45 52q5-6 10 0M65 52q5-6 10 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M50 58q10 10 20 0z\" fill=\"#1B1F24\"/><circle cx=\"42\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"78\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"11\" fill=\"#22C55E\" opacity=\".3\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#22C55E\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "bk_warn": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 74L100 58\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M96 46h20a7 7 0 0 0 0-14 10 10 0 0 0-19-2 7 7 0 0 0-1 16z\" fill=\"#E5E7EB\"/><path d=\"M101 39l4 4 7-8\" stroke=\"#22C55E\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M44 43l9 4M76 43l-9 4\" stroke=\"#1B1F24\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"51\" r=\"3.5\" fill=\"#1B1F24\"/><circle cx=\"70\" cy=\"51\" r=\"3.5\" fill=\"#1B1F24\"/><ellipse cx=\"60\" cy=\"61\" rx=\"4\" ry=\"5\" fill=\"#1B1F24\"/><circle cx=\"44\" cy=\"90\" r=\"11\" fill=\"#EF4444\" opacity=\".3\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#EF4444\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "hero_todo": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"104\" height=\"138\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 74L104 52\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"105\" cy=\"48\" r=\"6\" fill=\"#232830\"/><path d=\"M112 40q4 4 0 9M116 36q6 7 0 16\" stroke=\"#FFB000\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><circle cx=\"50\" cy=\"50\" r=\"3.5\" fill=\"#1B1F24\"/><circle cx=\"70\" cy=\"50\" r=\"3.5\" fill=\"#1B1F24\"/><path d=\"M53 58q7 5 14 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"11\" fill=\"#FFB000\" opacity=\".3\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#FFB000\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "hero_done": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"104\" height=\"138\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 76L104 62\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"106\" cy=\"60\" r=\"6\" fill=\"#232830\"/><path d=\"M106 56v-9\" stroke=\"#232830\" stroke-width=\"5\" stroke-linecap=\"round\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M45 52q5-6 10 0M65 52q5-6 10 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M50 58q10 10 20 0z\" fill=\"#1B1F24\"/><circle cx=\"42\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"78\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"11\" fill=\"#22C55E\" opacity=\".3\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#22C55E\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "hero_warn": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"104\" height=\"138\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M44 43l9 4M76 43l-9 4\" stroke=\"#1B1F24\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"51\" r=\"3.5\" fill=\"#1B1F24\"/><circle cx=\"70\" cy=\"51\" r=\"3.5\" fill=\"#1B1F24\"/><ellipse cx=\"60\" cy=\"61\" rx=\"4\" ry=\"5\" fill=\"#1B1F24\"/><circle cx=\"44\" cy=\"90\" r=\"11\" fill=\"#EF4444\" opacity=\".3\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#EF4444\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M90 72L102 44\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><rect x=\"92\" y=\"14\" width=\"24\" height=\"24\" rx=\"5\" fill=\"#EF4444\"/><path d=\"M104 20v9M104 33v.5\" stroke=\"#fff\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>"};
 /* ---------- 홈 · 공정률(도넛) · 임시저장 · 공종 CSV ---------- */
 const TITLES = { home: '홈', log: '작업일보', prog: '공정률', ref: '공종마스터', draw: '도면', man: '편람', journal: 'Lessons Learned', data: '설정 · 백업' };
-function donut(rate, size = 140, sub = '') {
-  const r = 42, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, rate || 0));
-  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${(p * 100).toFixed(1)}%" style="flex:none"><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--pri)" stroke-width="12" stroke-dasharray="${(c * p).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 50 50)"/><text x="50" y="${sub ? 47 : 50}" text-anchor="middle" dominant-baseline="central" font-size="${size > 100 ? 17 : 15}" font-weight="800" fill="currentColor">${(p * 100).toFixed(1)}%</text>${sub ? `<text x="50" y="64" text-anchor="middle" font-size="7" fill="var(--sub)">${sub}</text>` : ''}</svg>`;
-}
 const CHAR_SLOTS = [
   { k: 'log_off', card: '작업일보', st: '미작성 (오늘 일보 없음)' }, { k: 'log_on', card: '작업일보', st: '작성 완료 (오늘 일보 있음)' },
   { k: 'prog_on', card: '공정률', st: '상승 (오늘 실적으로 공정률이 오름)' }, { k: 'prog_off', card: '공정률', st: '미상승 (오늘 오른 공정률 없음)' },
@@ -1601,10 +1570,6 @@ function bindCharSlots() {
     catch (er) { toast('그림 저장 실패: ' + er.message); }
   });
   document.querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => { await dbDel('meta', 'img-' + b.dataset.cdel); await loadCharImgs(); toast('기본 그림으로 돌렸어요'); render(); });
-}
-function soonHTML() {
-  const m = state.tab === 'draw' ? ['📐 도면', '3단계', '도면 PDF·이미지 등록, 확대·이동, 펜·형광펜·메모 마킹, 개정 관리'] : ['📘 편람', '4단계', '철도신호편람 PDF 저장·검색, 개정사항 정리, 주 1회 개정 확인 알림'];
-  return `<h2>${m[0]}</h2><div class="card"><p style="margin-top:0">이 화면은 ${m[1]}에서 만들어요.</p><small class="hint">${m[2]}</small></div>`;
 }
 const addDays = (d, n) => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
 /* 기준: 어제 · 이번 주(주는 일요일에 마감 → 직전 일요일 대비) · 이번 달(전월 말일 대비) */
@@ -1753,20 +1718,7 @@ async function importTradesCSV(file) {
 function tradesTemplate() {
   dl('공종마스터_양식.csv', csvBlob([['상세ID', '공종명', '단위', '계약수량', '전체가중치(%)', '반입가중치(%)', '설치가중치(%)', '기존반입누계', '기존설치누계', '계획공종률(%)'], ['예) 전기신호_1', '예) 신호케이블', 'm', 1000, 60, 40, 60, 0, 0, 50]]));
 }
-let draftT = null;
 const logSig = () => { const c = JSON.parse(JSON.stringify(form.log)); ckClean(c); delete c.ckI_; const t = v => String(v ?? '').trim(); return JSON.stringify([t(c.date), t(c.mgr), t(c.crew), t(c.eqF), t(c.eqE), t(c.eqEtc), t(c.section), t(c.progress), t(c.special), !!c.important, (c.results || []).filter(r => r.tradeId || t(r.inQty) || t(r.setQty)).map(r => [t(r.tradeId), t(r.inQty), t(r.setQty)]), c.ckI || [], form.photos.map(p => p.id + (p.caption || '') + (p.kind || ''))]); };
-const draftKey = () => form.isNew ? 'draft' : 'draft-' + form.log.id;
-async function saveDraft() {
-  return; /* 1.9: 임시저장 사용 안 함 (나갈 때 저장 여부를 물어봄) */
-  if (!db || !form) return;
-  const l = form.log;
-  if (!form.isNew) { try { if (logSig() === form.orig && !form.removed.length) { await dbDel('meta', draftKey()); return; } await dbPut('meta', { k: draftKey(), log: l, removed: form.removed, photos: form.photos.map(p => ({ id: p.id, blob: p.blob, caption: p.caption, kind: p.kind })) }); form.dirty = true; } catch (e) { } return; }
-  const empty = !l.progress && !l.special && !l.drawingNote && !l.crew && !l.mgr && !l.eqF && !l.eqE && !l.eqEtc && !l.section && !(l.results || []).some(r => r.tradeId || r.inQty || r.setQty) && !form.photos.length && !(l.ckI || []).some(x => Object.keys(x.ck || {}).length) && !l.important;
-  try {
-    if (empty) await dbDel('meta', 'draft');
-    else await dbPut('meta', { k: 'draft', log: l, photos: form.photos.map(p => ({ id: p.id, blob: p.blob, caption: p.caption, kind: p.kind })) });
-  } catch (e) { /* 임시저장 실패는 무시 */ }
-}
 /* 작성 중인 일보를 저장하지 않고 나가려 할 때 묻기 */
 function logDirty() { if (!form || state.tab !== 'log' || state.sub !== 'input' || !$('#f-date')) return false; collectLog(); return logSig() !== form.orig || (form.removed || []).length > 0; }
 function askDelLog(l) {
@@ -2892,7 +2844,6 @@ function hbDays() { return hbChecked ? Math.floor((Date.now() - hbChecked) / 864
 const HB_GROUPS = { '01': '신호제어설비', '02': '신호기', '03': '선로전환기', '04': '궤도회로', '05': '폐색', '06': '연동', '07': 'KTCS', '08': 'CTC', '09': '전원설비', '10': '전선로', '12': '보호대책', '13': '안전설비', '14': '기타설비' };
 const hbGrp = h => { const m = String(h.no || '').match(/S\s*[-_]?\s*(\d{2})/i); return m ? m[1] : '기타'; };
 const hbGrpName = g => g === '기타' ? '분류 없음' : (HB_GROUPS[g] || `KR S-${g}`);
-const HB_CATS_OLD = [['신호기', ['신호기', '표지', '진로']], ['궤도회로', ['궤도']], ['연동', ['연동', '쇄정']], ['ATP·ATC', ['ATP', 'ATC', 'ATS', 'KTCS', 'CBTC', '차상', '열차제어']], ['선로전환기', ['선로전환', '전철기']], ['전원', ['전원', '전력', 'UPS']]];
 function hbHTML() {
   if (hbform) return hbDetailHTML();
   const busy = hbBusy ? `<div class="banner">⏳ ${esc(hbBusy)}</div>` : '';
@@ -2920,17 +2871,6 @@ function hbHTML() {
   const grid = grouped ? grps.map(g => { const hs = list.filter(h => hbGrp(h) === g); return hs.length ? `<h3 style="margin:14px 2px 8px">${esc(hbGrpName(g))} ${hs.length}</h3><div class="g3">${hs.map(card).join('')}</div>` : ''; }).join('') : (list.length ? `<div class="g3">${list.map(card).join('')}</div>` : '');
   return busy + top + rev + '<div id="live">' + res + chips + (q && !r ? `<small class="hint" style="display:block;margin:-4px 0 8px">제목·문서번호에 「${esc(state.hbsq)}」가 들어간 편람 · 본문까지 찾으려면 「검색」을 누르세요</small>` : '') + (grid ? grid : `<div class="card"><small class="hint">${all.length ? '해당하는 편람이 없어요.' : '아직 저장된 편람이 없어요. 위의 「편람 PDF 불러오기」로 파일 앱(OneDrive 등)의 편람 PDF를 모두 골라 한 번에 불러오세요.'}</small></div>`)
     + `<div style="height:10px"></div><small class="hint">파일 이름의 「KR S-06010 연동장치 일반사항(250630, Rev.9)」에서 문서번호·개정일·Rev를 자동으로 읽어요. 저장된 편람 ${all.length}개${all.some(h => !h.indexed) ? ` · <button class="btn ghost sm" id="hb-reindex">검색 준비 다시 하기</button>` : ''}</small>`;
-}
-function hbListHTML() {
-  const q = (state.hbq || '').toLowerCase();
-  const list = cache.hbs.filter(h => (!state.hbFav || h.fav) && (!q || [h.no, h.title].join(' ').toLowerCase().includes(q))).sort(hbSort);
-  return `<label class="btn block" style="margin-bottom:10px">📥 편람 PDF 불러오기 (여러 개 선택 가능)<input id="hb-file" type="file" accept="application/pdf,.pdf" multiple style="display:none"></label>
-  <small class="hint">파일 이름의 「KR S-06010 연동장치 일반사항(250630, Rev.9)」에서 문서번호·개정일·Rev를 자동으로 읽어요. 같은 문서번호의 새 Rev를 불러오면 개정판으로 교체되고 이력이 남아요.</small>
-  <div class="row" style="margin:10px 0"><input id="hb-q" type="search" placeholder="문서번호, 제목 검색" value="${esc(state.hbq || '')}"><label class="chk" style="margin:0;flex:none"><input id="hb-fav" type="checkbox" ${state.hbFav ? 'checked' : ''}> ⭐만</label></div>
-  ${list.map(h => `<div class="card"><div class="item" data-hbopen="${h.id}"><div class="t">${h.fav ? '⭐ ' : ''}${esc(h.no)} ${esc(h.title)}</div>
-    <div class="m">Rev.${esc(h.rev || '-')} · ${esc(h.date || '')} · ${h.pages || '?'}쪽${h.newer ? ` · <b style="color:var(--bad)">새 개정 Rev.${esc(h.newer.rev)} (${esc(h.newer.date)}) 있음</b>` : ''}${h.indexed ? '' : ' · 검색 준비 안 됨'}</div></div>
-    <div class="btns" style="margin-top:8px"><button class="btn sm" data-hbopen="${h.id}">📖 열기</button><button class="btn ghost sm" data-hbinfo="${h.id}">개정사항 · 정보</button></div></div>`).join('') || `<div class="card"><small class="hint">${cache.hbs.length ? '해당하는 편람이 없어요.' : '아직 저장된 편람이 없어요. 아이패드 파일 앱(OneDrive 등)에 있는 편람 PDF를 모두 골라 한 번에 불러오세요.'}</small></div>`}
-  <small class="hint">저장된 편람 ${cache.hbs.length}개${cache.hbs.some(h => !h.indexed) ? ` · <button class="btn ghost sm" id="hb-reindex">검색 준비 다시 하기</button>` : ''}</small></div>`;
 }
 /* 편람 PDF에서 파란 글씨(개정된 부분)만 뽑기: 글자 색이 파랑인 텍스트를 쪽별로 모음 */
 function hbBlueRuns(ol, O) {
@@ -3033,11 +2973,6 @@ async function hbReindex() {
     pdfClose(doc); h.indexed = true; await dbPut('hbs', h);
   }
   hbBusy = ''; await reload(); render(); toast('검색 준비 완료');
-}
-function hbSearchHTML() {
-  const r = state.hbRes;
-  return `<div class="card"><div class="row"><input id="hbs-q" type="search" placeholder="예: 궤조절연, 신호기 건식한계, 쇄정" value="${esc(state.hbsq || '')}"><button class="btn" id="hbs-go" style="flex:none">검색</button></div><small class="hint">띄어쓰기는 무시하고 찾아요. 저장된 편람 ${cache.hbs.length}개 전체에서 찾아요.</small></div>
-  ${r ? `<h3>"${esc(r.q)}" 검색 결과 ${r.items.length}건${r.items.length >= 200 ? ' (200건까지 표시)' : ''}</h3>` + r.items.map(it => `<div class="card item" data-hbq="1" data-hbgo="${it.hid}:${it.page}"><div class="t">${esc(it.no)} ${esc(it.title)} · ${it.page}쪽</div><div class="m">…${it.snip}…</div></div>`).join('') : ''}`;
 }
 async function hbSearch() {
   const q = ($('#hbs-q') || {}).value.trim(); state.hbsq = q; if (!q) return;
@@ -3202,7 +3137,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '2.9 (2026-12-04)';
+const APP_VER = '2.9.1 (2026-12-04)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -3258,7 +3193,7 @@ function bind() {
   const on = (id, fn, ev = 'click') => { const e = $('#' + id); if (!e) return; const k = '_on_' + ev; if (e[k]) e.removeEventListener(ev, e[k]); e[k] = fn; e.addEventListener(ev, fn); };
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   on('p-cut', e => { state.cut = e.target.value || ''; render(); }, 'change');
-  on('p-month', async () => { const [f, t] = rpRange('month'); state.rp = Object.assign(rpState(), { type: 'month', from: f, to: t }); rpPrune(); await go('log'); state.sub = 'report'; render(); window.scrollTo(0, 0); });
+  on('p-month', async () => { await go('log'); if (state.tab !== 'log') return; const [f, t] = rpRange('month'); state.rp = Object.assign(rpState(), { type: 'month', from: f, to: t }); state.sub = 'report'; render(); window.scrollTo(0, 0); });
   if (state.tab === 'home') {
     document.querySelectorAll('[data-openlog]').forEach(el => el.onclick = () => { state.tab = 'log'; startLog(el.dataset.openlog); });
     document.querySelectorAll('[data-golist]').forEach(el => el.onclick = () => { state.tab = 'log'; state.sub = 'list'; render(); window.scrollTo(0, 0); });
@@ -3268,7 +3203,6 @@ function bind() {
     if (state.sub === 'report') bindReport();
     if (state.sub === 'input' && form) {
       on('f-save', () => saveLog()); on('f-new', async () => { if (await leaveLogOK()) startLog(); }); on('f-del', deleteLog);
-      on('f-revert', async () => { if (!confirm('저장하지 않은 수정 내용을 버리고 저장된 일보로 되돌릴까요?')) return; const id = form.log.id; await dbDel('meta', 'draft-' + id); startLog(id); });
       bindChecks();
       on('f-file', async e => {
         collectLog();
@@ -3276,7 +3210,7 @@ function bind() {
           try { const b = await shrink(f); form.photos.push({ id: uid(), blob: b, caption: '', kind: '', url: URL.createObjectURL(b) }); }
           catch (err) { toast('사진 처리 실패'); }
         }
-        e.target.value = ''; $('#photos').innerHTML = photosHTML(); bindPhotoRm(); saveDraft();
+        e.target.value = ''; $('#photos').innerHTML = photosHTML(); bindPhotoRm();
       }, 'change');
       bindPhotoRm(); bindRes(); bindSteps();
       const rs = $('#res'); if (rs && !rs._stp) { rs._stp = 1; rs.addEventListener('click', e => { const b = e.target.closest('[data-stp]'); if (!b) return; const inp = b.parentNode.querySelector('input'); inp.value = Math.max(0, Math.round((num(inp.value) + +b.dataset.stp) * 100) / 100); inp.dispatchEvent(new Event('input', { bubbles: true })); }); }
@@ -3311,7 +3245,7 @@ function bind() {
   }
 }
 function bindRes() {
-  const redraw = () => { $('#res').innerHTML = resRowsHTML(); bindRes(); const ch = $('#chk'); if (ch) { ch.innerHTML = checksHTML(); bindChecks(); } saveDraft(); };
+  const redraw = () => { $('#res').innerHTML = resRowsHTML(); bindRes(); const ch = $('#chk'); if (ch) { ch.innerHTML = checksHTML(); bindChecks(); } };
   document.querySelectorAll('[data-rr]').forEach(b => b.onclick = () => { collectLog(); form.log.results.splice(+b.dataset.rr, 1); redraw(); });
   const add = $('#f-addres'); if (add) add.onclick = () => { collectLog(); form.log.results.push({ tradeId: '', inQty: '', setQty: '' }); redraw(); const i = form.log.results.length - 1; tradePicker('', id => { collectLog(); form.log.results[i].tradeId = id; redraw(); }); };
   document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { collectLog(); const i = +b.dataset.pick; tradePicker(form.log.results[i].tradeId, id => { collectLog(); form.log.results[i].tradeId = id; redraw(); const c = document.querySelector(`.rcard[data-ri="${i}"] .r-set`); if (c) c.focus(); }); });
@@ -3327,6 +3261,17 @@ function bindPhotoRm() {
     $('#photos').innerHTML = photosHTML(); bindPhotoRm();
   });
 }
+/* 화면에 다시 들어가면 처음 화면으로 (검색·필터·하위 화면 초기화) */
+function resetTab(tab, newLog) {
+  if (tab === 'log') Object.assign(state, { sub: newLog ? 'input' : 'list', q: '', tagFilter: '', onlyStar: false, impOnly: false, lFrom: '', lTo: '', lstep: 1, ckFac: '', ckInst: '', ckOpen: false, rp: null });
+  if (tab === 'log') form = null;
+  if (tab === 'prog') Object.assign(state, { pq: '', psort: '', cut: '' });
+  if (tab === 'draw') { Object.assign(state, { dq: '', dcat: '' }); dform = null; }
+  if (tab === 'man') { Object.assign(state, { hbs: 'home', hbsq: '', hbRes: null, hbCat: '', hbq: '', hbFav: false, hbChk: null }); hbform = null; }
+  if (tab === 'journal') { Object.assign(state, { ll: 'write', jq: '', calD: '', calM: '', revM: '' }); sform = null; spform = null; tplDraft = null; }
+  if (tab === 'ref') { state.mtab = 'trades'; mform = null; }
+  if (tab === 'data') state.dsec = '';
+}
 const go = async tab => {
   if (!(await leaveLogOK())) return;
   if (tab === 'log-today') { const tl = cache.logs.find(l => l.date === today()); if (tl) { state.tab = 'log'; mform = null; dform = null; hbform = null; await startLog(tl.id); window.scrollTo(0, 0); return; } tab = 'log-new'; }
@@ -3335,11 +3280,7 @@ const go = async tab => {
   if (tab !== 'ref') mform = null;
   if (tab !== 'draw') dform = null;
   if (tab !== 'man') hbform = null;
-  if (tab === 'journal' && state.tab !== 'journal') { state.ll = 'write'; sform = null; spform = null; tplDraft = null; }
-  if (tab === 'ref') state.mtab = 'trades';
-  if (tab === 'data') state.dsec = '';
-  if (tab === 'man' && state.tab !== 'man') { state.hbs = 'home'; state.hbsq = ''; state.hbRes = null; state.hbCat = ''; hbform = null; }
-  if (tab === 'log') { state.sub = newLog ? 'input' : 'list'; form = null; }
+  resetTab(tab, newLog);
   state.tab = tab; render(); window.scrollTo(0, 0);
 };
 $('#hd-home').onclick = () => go('home');
