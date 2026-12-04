@@ -1208,7 +1208,7 @@ function dl(name, blob) {
     <button class="btn block" id="sv-share">📤 드라이브·파일에 저장 (공유)</button><button class="btn ghost block" id="sv-dl" style="margin-top:8px">⬇ 다운로드 폴더에 저장</button><button class="btn ghost block" id="sv-x" style="margin-top:8px">닫기</button>
     <small class="hint" style="display:block;margin-top:10px">공유를 누르고 「파일에 저장」, 구글 드라이브, OneDrive 중 하나를 고르세요.</small></div>`;
   document.body.appendChild(el);
-  $('#sv-share').onclick = async () => { try { await navigator.share({ files: [file], title: name }); el.remove(); toast('저장했어요 ✔'); } catch (e) { if (e && e.name === 'AbortError') return; toast('공유가 안 돼서 다운로드로 저장해요'); dlDirect(name, blob); el.remove(); } };
+  $('#sv-share').onclick = async () => { try { await navigator.share({ files: [file] }); el.remove(); toast('저장했어요 ✔'); } catch (e) { if (e && e.name === 'AbortError') return; toast('공유가 안 돼서 다운로드로 저장해요'); dlDirect(name, blob); el.remove(); } };
   $('#sv-dl').onclick = () => { dlDirect(name, blob); el.remove(); };
   $('#sv-x').onclick = () => el.remove();
 }
@@ -3194,7 +3194,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '2.8 (2026-12-04)';
+const APP_VER = '2.8.1 (2026-12-04)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
