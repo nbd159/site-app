@@ -1177,18 +1177,22 @@ function dlDirect(name, blob) {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
 /* 아이패드 공유 시트로 드라이브·파일 앱에 바로 저장 (지원 안 되면 다운로드) */
-function dl(name, blob) {
-  let file = null; try { file = new File([blob], name, { type: blob.type || 'application/octet-stream' }); } catch (e) { }
-  if (!(file && navigator.canShare && navigator.canShare({ files: [file] }))) return dlDirect(name, blob);
-  const old = $('#savebox'); if (old) old.remove();
-  const el = document.createElement('div'); el.id = 'savebox'; el.className = 'pick';
-  el.innerHTML = `<div class="pick-box" style="margin-top:20vh;max-width:480px"><b style="font-size:18px">파일이 준비됐어요</b><div class="hint" style="margin:6px 0 14px;word-break:break-all">${esc(name)} · ${(blob.size / 1048576).toFixed(1)}MB</div>
-    <button class="btn block" id="sv-share">📤 드라이브·파일에 저장 (공유)</button><button class="btn ghost block" id="sv-dl" style="margin-top:8px">⬇ 다운로드 폴더에 저장</button><button class="btn ghost block" id="sv-x" style="margin-top:8px">닫기</button>
-    <small class="hint" style="display:block;margin-top:10px">공유를 누르고 「파일에 저장」, 구글 드라이브, OneDrive 중 하나를 고르세요.</small></div>`;
-  document.body.appendChild(el);
-  $('#sv-share').onclick = async () => { try { await navigator.share({ files: [file] }); el.remove(); toast('저장했어요 ✔'); } catch (e) { if (e && e.name === 'AbortError') return; toast('공유가 안 돼서 다운로드로 저장해요'); dlDirect(name, blob); el.remove(); } };
-  $('#sv-dl').onclick = () => { dlDirect(name, blob); el.remove(); };
-  $('#sv-x').onclick = () => el.remove();
+/* 파일 내보내기 창: 파일 공유 › 완료 › 취소. 결과 'share' | 'done' | 'cancel' (보고서는 취소하면 드라이브에 안 올림) */
+function dl(name, blob, opt = {}) {
+  return new Promise(res => {
+    let file = null; try { file = new File([blob], name, { type: blob.type || 'application/octet-stream' }); } catch (e) { }
+    if (!(file && navigator.canShare && navigator.canShare({ files: [file] }))) { dlDirect(name, blob); return res('done'); }
+    const old = $('#savebox'); if (old) old.remove();
+    const el = document.createElement('div'); el.id = 'savebox'; el.className = 'pick'; let shared = false;
+    el.innerHTML = `<div class="pick-box" style="margin-top:20vh;max-width:480px"><b style="font-size:18px">파일이 준비됐어요</b><div class="hint" style="margin:6px 0 14px;word-break:break-all">${esc(name)} · ${(blob.size / 1048576).toFixed(1)}MB</div>
+      <button class="btn block" id="sv-share">📤 파일 공유</button><button class="btn block" id="sv-done" style="margin-top:8px;background:var(--ok);border-color:var(--ok)">✔ 완료</button><button class="btn ghost block" id="sv-x" style="margin-top:8px">취소</button>
+      <small class="hint" style="display:block;margin-top:10px">「파일 공유」로 파일 앱·구글 드라이브 등에 저장할 수 있어요.${opt.report ? ' <b>완료</b>를 누르면 드라이브 「보고서」 폴더에도 올라가고, <b>취소</b>하면 올라가지 않아요.' : ''}</small></div>`;
+    document.body.appendChild(el);
+    const end = v => { el.remove(); res(v); };
+    $('#sv-share').onclick = async () => { try { await navigator.share({ files: [file] }); shared = true; const b = $('#sv-share'); if (b) b.textContent = '📤 파일 공유 ✔ (다시 공유)'; toast('공유했어요 ✔ 「완료」를 눌러 마치세요'); } catch (e) { if (e && e.name === 'AbortError') return; toast('공유가 안 돼서 다운로드로 저장해요'); dlDirect(name, blob); shared = true; } };
+    $('#sv-done').onclick = () => end(shared ? 'share' : 'done');
+    $('#sv-x').onclick = () => end('cancel');
+  });
 }
 const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
 const csvCell = v => '"' + String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' / ') + '"';
@@ -1288,7 +1292,7 @@ async function gdFetch(opt, ms) {
 async function gdTest() {
   collectGd(); if (!gdrive.url) return toast('업로드 주소를 먼저 넣어 주세요');
   toast('연결 확인 중…');
-  try { const j = await gdFetch({ url: gdrive.url + (gdrive.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(gdrive.key) }, 30000); gdrive.ok = true; gdrive.err = ''; await gdSave(); toast(`연결됐어요 ✔ (「${j.folder}」 폴더)`); }
+  try { const j = await gdFetch({ url: gdrive.url + (gdrive.url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(gdrive.key) }, 30000); gdrive.ok = true; gdrive.err = ''; await gdSave(); toast(j.backupPath ? `연결됐어요 ✔ 백업: ${j.backupPath} · 보고서: ${j.reportPath}` : `연결됐어요 ✔ (「${j.folder}」 폴더)`); gdrive.paths = j.backupPath ? { b: j.backupPath, r: j.reportPath } : null; gdrive.ver = j.ver || 1; await gdSave(); }
   catch (e) { gdrive.ok = false; gdrive.err = e.message; await gdSave(); toast('연결 실패: ' + e.message); }
   if (state.tab === 'data') render();
 }
@@ -1327,6 +1331,7 @@ function gdHTML() {
   const st = gdBusy ? '⏳ 올리는 중…' : g.err ? `❌ ${esc(g.err)}` : g.last ? `✅ 마지막 업로드 ${ago(g.last)} · ${(g.lastSize / 1048576).toFixed(1)}MB` : g.ok ? '✅ 연결됨 · 아직 올린 적 없음' : g.url ? '⚠️ 「연결 확인」을 눌러 주세요' : '⚪ 아직 연결 안 함';
   return `<h2>☁️ 구글 드라이브 자동 백업</h2><div class="card">
     <div class="gd-st">${st}</div>
+    ${g.paths ? `<div class="hint" style="margin-top:6px">📁 백업: <b>${esc(g.paths.b)}</b><br>📁 보고서: <b>${esc(g.paths.r)}</b>${g.ver >= 3 ? ' <span class="chip ok">폴더 이동·이름 변경 OK</span>' : ''}</div>` : ''}
     <label>업로드 주소 (Apps Script 웹 앱 URL)</label><input id="gd-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(g.url || '')}">
     <label>연결 키</label><div class="row" style="flex-wrap:nowrap"><input id="gd-key" type="text" value="${esc(g.key)}" style="flex:1"><button class="btn ghost sm" id="gd-newkey" style="flex:none">새 키</button></div>
     <label class="chk"><input id="gd-auto" type="checkbox" ${g.auto ? 'checked' : ''}> 인터넷 될 때 자동으로 올리기 (내용이 바뀐 경우, 하루 최대 2번)</label>
@@ -2395,8 +2400,10 @@ async function rptMake(fmt) {
     let b, nm;
     if (fmt === 'xlsx') { st('엑셀 파일 만드는 중…'); b = await xSave(W); nm = rptName(R, 'xlsx'); }
     else { st('PDF 그리는 중…'); b = await rptPdf(W, out, st); nm = rptName(R, 'pdf'); }
-    st(`✅ ${fmt === 'xlsx' ? '엑셀' : 'PDF'} 완성 · ${Math.round(b.size / 1024)}KB`); dl(nm, b);
-    await rptQueueAdd(nm, b);
+    st(`✅ ${fmt === 'xlsx' ? '엑셀' : 'PDF'} 완성 · ${Math.round(b.size / 1024)}KB`);
+    const how = await dl(nm, b, { report: true });
+    if (how === 'cancel') st(`취소했어요 — 드라이브에 올리지 않았어요 (${nm})`);
+    else { await rptQueueAdd(nm, b); st(`✅ ${nm}${gdrive && gdrive.url ? ' · ☁️ 드라이브 「보고서」 폴더로 올려요' : ''}`); }
   } catch (e) { console.error(e); st('⚠ ' + e.message); toast('보고서 만들기 실패: ' + e.message); }
   finally { rptBusy = false; document.querySelectorAll('#rp-xlsx,#rp-pdf').forEach(b => b.disabled = false); }
 }
@@ -3142,7 +3149,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '2.9.2 (2026-12-04)';
+const APP_VER = '2.9.3 (2026-12-04)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
