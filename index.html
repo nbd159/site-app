@@ -53,7 +53,7 @@ nav button.on{color:var(--pri);font-weight:700}
 .rpph .k{position:absolute;left:6px;right:6px;bottom:6px;min-height:34px;border-radius:8px;border:0;background:rgba(0,0,0,.72);color:#fff;font-size:14px;font-weight:600}.rpph .k0{position:absolute;left:6px;bottom:6px;font-size:11px;background:rgba(0,0,0,.55);color:#fff;padding:2px 6px;border-radius:6px}
 .bwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px}.btab{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
 .btab th,.btab td{border-bottom:1px solid var(--line);padding:7px 5px;text-align:right;vertical-align:middle;white-space:nowrap}.btab th{font-size:12px;color:var(--sub);font-weight:700;background:var(--bg);position:sticky;top:0}
-.btab .l{text-align:left;white-space:normal;min-width:120px}.btab tr.err td{background:color-mix(in srgb,var(--bad) 7%,transparent)}.btab input.bin{width:84px;min-height:38px;padding:4px 6px;text-align:right;margin:0}.btab input[data-bmmemo]{min-height:34px;margin-top:4px;font-size:13px}
+.btab .l{text-align:left;white-space:nowrap}.btab .tn{white-space:normal;min-width:150px;max-width:220px;word-break:keep-all;overflow-wrap:anywhere}.btab th{white-space:nowrap}.cin{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.cin input[data-bmmemo]{width:180px;min-height:34px;margin:0;font-size:13px}.btab tr.err td{background:color-mix(in srgb,var(--bad) 7%,transparent)}.btab input.bin{width:84px;min-height:38px;padding:4px 6px;text-align:right;margin:0}
 .bad{color:var(--bad);font-weight:700}
 .btab tr.tfirst td{border-top:2px solid var(--line)}.btab th.grp{text-align:center;border-left:2px solid var(--line);color:var(--tx)}.btab .ksep{border-left:2px solid var(--line)}.btab tr.evrow td{background:var(--bg);padding:6px 8px}
 .evg{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:2px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.evg small{color:var(--sub)}
@@ -133,6 +133,8 @@ details.ckbox summary{font-weight:700;min-height:30px;cursor:pointer}
 #updbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));z-index:25;display:flex;align-items:center;gap:10px;background:var(--pri);color:var(--pri-tx);padding:8px 8px 8px 16px;border-radius:99px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-weight:700;font-size:15px}
 #updbar button{border:0;border-radius:99px;min-height:38px;padding:0 14px;font-weight:700;background:var(--pri-tx);color:var(--pri)}
 #updbar #upd-x{background:transparent;color:var(--pri-tx);padding:0 8px}
+#scrollbtns{position:fixed;right:14px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:15;display:flex;flex-direction:column;gap:8px;transition:opacity .2s}#scrollbtns[hidden]{display:none}
+#scrollbtns button{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--tx);font-size:20px;box-shadow:var(--sh);cursor:pointer}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none;z-index:9}
 #toast.show{opacity:.95}
 small.hint{color:var(--sub);font-size:13px}
@@ -2580,6 +2582,7 @@ const subInMain = id => bill.mains.find(m => (m.subIds || []).includes(id));
 function evMiss(s, tid) { const l = ln(s, tid), etc = (l.evEtc || '').trim(), o = []; if (bN(l.in) && !l.evIn && !etc) o.push('반입'); if (bN(l.set) && !l.evSet && !etc) o.push('설치'); return o; }
 /* 도급 배분 (반입·설치 각각, 같은 계약수량 기준) */
 function alc(m, tid, k) { const a = (m.alloc || {})[tid] || {}; if (a.in || a.set) return a[k] || {}; return k === 'set' ? a : {}; }
+const cShort = c => { const m = /\(([^)]+)\)/.exec(c.name); return m ? m[1] : c.name; };
 const subName = s => s ? (s.title || `${s.no}회차`) : '?';
 const mainName = m => m ? (m.title || `도급 ${m.no}회차`) : '?';
 function defTitle(list, d) { const y = d.slice(2, 4), mo = +d.slice(5, 7), k = list.filter(x => (x.date || '').slice(0, 7) === d.slice(0, 7)).length + 1; return `${y}년 ${mo}월 ${k}회차`; }
@@ -2643,9 +2646,9 @@ function bSubHTML() {
 }
 function bChk(s, tid) {
   const o = [];
-  for (const [k, kl] of BK) { const after = r6(subCum(tid, s.no, false, k) + lnV(s, tid, k)); if (after > doneCum(tid, s.date, k) + 1e-6) o.push(`<div class="bad">🔴 ${kl} 시공 초과</div>`); }
-  const miss = evMiss(s, tid); if (miss.length) o.push(`<div style="color:var(--warn);font-weight:700">🟠 ${miss.join('·')} 증빙 없음</div>`);
-  return o.join('') || (lnV(s, tid, 'in') || lnV(s, tid, 'set') ? '✔' : '');
+  for (const [k, kl] of BK) { const after = r6(subCum(tid, s.no, false, k) + lnV(s, tid, k)); if (after > doneCum(tid, s.date, k) + 1e-6) o.push(`<span class="bad">🔴 ${kl} 시공 초과</span>`); }
+  const miss = evMiss(s, tid); if (miss.length) o.push(`<span style="color:var(--warn);font-weight:700">🟠 ${miss.join('·')} 증빙 없음</span>`);
+  return o.join(' ') || (lnV(s, tid, 'in') || lnV(s, tid, 'set') ? '✔' : '');
 }
 function bSubEditHTML(s) {
   const L = s.locked;
@@ -2657,7 +2660,7 @@ function bSubEditHTML(s) {
       : `<span class="evg"><label class="chk" style="margin:0"><input type="checkbox" data-bse="${t.id}:evIn" ${l.evIn ? 'checked' : ''}> 반입결과</label><small>제출일</small><input type="date" data-bse="${t.id}:evInDate" value="${l.evInDate || ''}" title="반입보고서 제출일"></span>
          <span class="evg"><label class="chk" style="margin:0"><input type="checkbox" data-bse="${t.id}:evSet" ${l.evSet ? 'checked' : ''}> 설치검측</label><small>제출일</small><input type="date" data-bse="${t.id}:evSetDate" value="${l.evSetDate || ''}" title="설치보고서 제출일"></span>
          <input type="text" data-bse="${t.id}:evEtc" value="${esc(l.evEtc || '')}" placeholder="기타 증빙 (직접 작성)">`;
-    return `<tr data-tid="${t.id}" class="tfirst"><td class="l">${esc(t.name)}<br><small class="hint">${esc(t.code || '')} · ${esc(t.unit || '')}</small></td>${cell('in')}${cell('set')}<td class="bck l">${bChk(s, t.id)}</td></tr>
+    return `<tr data-tid="${t.id}" class="tfirst"><td class="l tn">${esc(t.name)}<br><small class="hint">${esc(t.code || '')} · ${esc(t.unit || '')}</small></td>${cell('in')}${cell('set')}<td class="bck l">${bChk(s, t.id)}</td></tr>
       <tr class="evrow" data-evtid="${t.id}" ${has || L ? '' : 'hidden'}><td colspan="6" class="l"><div class="evbox"><b>📑 증빙</b> ${ev}</div></td></tr>`;
   }).join('');
   return `<div class="card"><div class="kv" style="margin:0"><b>협력사 기성 ${simTag(s)}</b><button class="btn ghost sm" id="bs-back">← 목록</button></div>
@@ -2665,7 +2668,7 @@ function bSubEditHTML(s) {
     <div class="row" style="margin-top:6px"><div><label style="margin-top:0">기준일</label><input id="bs-date" type="date" value="${s.date}" ${L ? 'disabled' : ''}></div><div><label style="margin-top:0">메모</label><input id="bs-memo" type="text" value="${esc(s.memo || '')}" ${L ? 'disabled' : ''}></div></div></div>
   <div class="card"><div class="kv" style="margin:0"><b>공종별 신청 수량</b>${L ? '' : '<button class="btn ghost sm" id="bs-fill">시공 누계까지 채우기</button>'}</div>
     <small class="hint">작은 글씨 = ${fmtDate(s.date)}까지 시공 누계 / 기신청 누계 · 수량을 넣으면 아래에 증빙 칸이 열려요</small>
-    <div class="bwrap"><table class="btab"><thead><tr><th class="l" rowspan="2">공종</th><th colspan="2" class="grp">반입</th><th colspan="2" class="grp">설치</th><th class="l" rowspan="2">확인</th></tr><tr><th>시공/기신청</th><th>이번</th><th>시공/기신청</th><th>이번</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="bwrap"><table class="btab"><thead><tr><th class="l tn" rowspan="2">공종</th><th colspan="2" class="grp">반입</th><th colspan="2" class="grp">설치</th><th class="l" rowspan="2">확인</th></tr><tr><th>시공/기신청</th><th>이번</th><th>시공/기신청</th><th>이번</th></tr></thead><tbody>${rows}</tbody></table></div></div>
   <div class="btns">${L ? (subInMain(s.id) ? '<small class="hint">도급 회차에 포함되어 확정을 취소할 수 없어요.</small>' : '<button class="btn ghost" id="bs-unlock">확정 취소</button>') : '<button class="btn" id="bs-lock">✔ 회차 확정</button><button class="btn danger" id="bs-del">🗑 삭제</button>'}</div>`;
 }
 /* 도급 회차 */
@@ -2686,8 +2689,9 @@ function bMainEditHTML(m) {
   const sel = new Set(m.subIds || []), cand = subsSorted().filter(s => s.locked && (!subInMain(s.id) || sel.has(s.id)));
   const dsum = k => fmtN(r6(rs.reduce((a, r) => a + (r.ks[k] ? r.ks[k].dC : 0), 0)));
   const kcell = (r, k) => { const x = r.ks[k]; if (!x) return `<td class="ksep">-</td>${C.map(() => '<td>-</td>').join('')}`;
-    return `<td class="ksep l">${x.per.filter(p => p.v).map(p => `<small class="hint">${esc(subName(p.s))}</small> ${bF(p.v)}`).join('<br>') || '<small class="hint">이번 신청 없음</small>'}${x.per.filter(p => p.v).length > 1 ? `<br><b>합 ${bF(x.dC)}</b>` : ''}</td>`
-      + C.map(c => `<td>${L ? `<b>${bF(x.now[c.id])}</b>` : `<input class="bin" data-bma="${r.t.id}:${k}:${c.id}" type="number" inputmode="decimal" value="${x.now[c.id]}" style="${x.manual ? 'border-color:var(--warn)' : ''}">`}<br><small class="hint">누계 ${bF(x.cum[c.id])} / ${bF(r.q[c.id])}</small></td>`).join(''); };
+    const pv = x.per.filter(p => p.v);
+    return `<td class="ksep l">${pv.map(p => `<small class="hint">${esc(subName(p.s).replace(/^\d+년\s*/, ''))}</small> ${bF(p.v)}`).join(' · ') || '<small class="hint">이번 없음</small>'}${pv.length > 1 ? ` = <b>${bF(x.dC)}</b>` : ''}</td>`
+      + C.map(c => `<td><span class="cin">${L ? `<b>${bF(x.now[c.id])}</b>` : `<input class="bin" data-bma="${r.t.id}:${k}:${c.id}" type="number" inputmode="decimal" value="${x.now[c.id]}" style="${x.manual ? 'border-color:var(--warn)' : ''}">`}<small class="hint">${bF(x.cum[c.id])}/${bF(r.q[c.id])}</small></span></td>`).join(''); };
   return `<div class="card"><div class="kv" style="margin:0"><b>도급 기성${m.kind === 'final' ? ' · 🏁 개산급(최종)' : ''} ${simTag(m)}</b><button class="btn ghost sm" id="bs-back">← 목록</button></div>
     <label style="margin-top:6px">제목</label><input id="bm-title" type="text" value="${esc(mainName(m))}" placeholder="예: 26년 12월 1회차" ${L ? 'disabled' : ''}>
     <div class="row" style="margin-top:6px"><div><label style="margin-top:0">기준일</label><input id="bm-date" type="date" value="${m.date}" ${L ? 'disabled' : ''}></div><div><label style="margin-top:0">메모</label><input id="bm-memo" type="text" value="${esc(m.memo || '')}" ${L ? 'disabled' : ''}></div></div>
@@ -2697,12 +2701,12 @@ function bMainEditHTML(m) {
     ${m.kind === 'final' ? '<div class="hint" style="margin-top:6px">개산급: 추가계약 감(−) 물량을 상계해서 반입·설치 모두 <b>계약마다 100%</b>가 되도록 계산해요.</div>' : ''}
     ${errN ? `<div class="banner" style="margin-top:8px">🔴 확인이 필요한 공종 ${errN}개 — 확정 전에 고쳐 주세요</div>` : ''}</div>
   <div class="card"><b>공종별 배분</b> <small class="hint">${L ? '확정된 회차예요' : '숫자를 고치면 직접 조정(사유 필수)으로 바뀌어요 · 작은 글씨 = 누계 / 계약'}</small>
-    <div class="bwrap"><table class="btab"><thead><tr><th class="l" rowspan="2">공종</th><th colspan="${1 + C.length}" class="grp">반입</th><th colspan="${1 + C.length}" class="grp">설치</th><th rowspan="2">상계 대기<br><small>반입 / 설치</small></th><th class="l" rowspan="2">확인</th></tr>
-      <tr>${['in', 'set'].map(() => `<th class="ksep l">협력사 신청</th>${C.map(c => `<th>${esc(c.name)}</th>`).join('')}`).join('')}</tr></thead><tbody>
+    <div class="bwrap"><table class="btab"><thead><tr><th class="l tn" rowspan="2">공종</th><th colspan="${1 + C.length}" class="grp">반입</th><th colspan="${1 + C.length}" class="grp">설치</th><th rowspan="2">상계 대기 <small>반입/설치</small></th><th class="l" rowspan="2">확인</th></tr>
+      <tr>${['in', 'set'].map(() => `<th class="ksep l">협력사 신청</th>${C.map(c => `<th>${esc(cShort(c))} <small>이번 · 누계/계약</small></th>`).join('')}`).join('')}</tr></thead><tbody>
     ${rs.map(r => { const pi = r.ks.in ? r.ks.in.pend : 0, ps = r.ks.set ? r.ks.set.pend : 0, man = r.man && Object.keys(r.man.v || {}).length;
-      return `<tr class="tfirst ${r.errs.length ? 'err' : ''}"><td class="l">${esc(r.t.name)}<br><small class="hint">${esc(r.t.unit || '')}</small></td>${kcell(r, 'in')}${kcell(r, 'set')}
+      return `<tr class="tfirst ${r.errs.length ? 'err' : ''}"><td class="l tn">${esc(r.t.name)} <small class="hint">${esc(r.t.unit || '')}</small></td>${kcell(r, 'in')}${kcell(r, 'set')}
       <td>${pi || ps ? `<span style="color:var(--warn)">${bF(pi)} / ${bF(ps)}</span>` : '-'}</td>
-      <td class="l">${r.errs.map(e => `<div class="bad">🔴 ${esc(e)}</div>`).join('')}${man ? `<div>✏️ 직접 조정${L ? `<br><small>사유: ${esc(r.man.memo || '')}</small>` : ` <button class="btn ghost sm" data-bmauto="${r.t.id}">자동으로</button><br><input data-bmmemo="${r.t.id}" type="text" placeholder="조정 사유 (필수)" value="${esc(r.man.memo || '')}">`}</div>` : ''}${!r.errs.length && !man ? '✔' : ''}</td></tr>`; }).join('') || `<tr><td class="l hint" colspan="${4 + 2 * (1 + C.length)}">고른 협력사 회차에 신청이 없어요</td></tr>`}
+      <td class="l">${r.errs.map(e => `<span class="bad">🔴 ${esc(e)}</span>`).join(' ')}${man ? `<span class="cin">✏️ 직접 조정${L ? ` <small>사유: ${esc(r.man.memo || '')}</small>` : ` <button class="btn ghost sm" data-bmauto="${r.t.id}">자동으로</button><input data-bmmemo="${r.t.id}" type="text" placeholder="조정 사유 (필수)" value="${esc(r.man.memo || '')}">`}</span>` : ''}${!r.errs.length && !man ? '✔' : ''}</td></tr>`; }).join('') || `<tr><td class="l hint" colspan="${4 + 2 * (1 + C.length)}">고른 협력사 회차에 신청이 없어요</td></tr>`}
     </tbody></table></div></div>
   <div class="btns">${L ? (mainsSorted().slice(-1)[0].id === m.id ? '<button class="btn ghost" id="bm-unlock">확정 취소</button>' : '<small class="hint">뒤 회차가 있어서 확정을 취소할 수 없어요.</small>') : '<button class="btn" id="bm-lock">✔ 도급 회차 확정</button><button class="btn danger" id="bm-del">🗑 삭제</button>'}<button class="btn ghost" id="bm-csv">📤 이 회차 CSV</button></div>`;
 }
@@ -2717,9 +2721,9 @@ function bCtrHTML() {
     <div class="row" style="margin-top:8px"><input id="bc-name" type="text" placeholder="새 계약 이름 (예: 1차 변경계약)"><button class="btn ghost sm" id="bc-add" style="flex:none">＋ 계약 추가</button></div>
     <div class="btns"><button class="btn ghost sm" id="bc-csv">📤 CSV 내보내기</button><label class="btn ghost sm">📥 CSV 불러오기<input id="bc-imp" type="file" accept=".csv,text/csv" style="display:none"></label></div>
     <small class="hint">CSV 열: 상세ID, 공종명, 단위, ${C.map(c => esc(c.name)).join(', ')} · 감 물량은 −로. 각 계약 합계가 공정률 계약수량과 같아야 해요. 반입·설치 모두 이 수량 기준이에요.</small></div>
-  <div class="card"><div class="bwrap"><table class="btab"><thead><tr><th class="l">공종</th><th>공정률<br>계약수량</th>${C.map(c => `<th>${esc(c.name)}</th>`).join('')}<th>합계 확인</th></tr></thead><tbody>
+  <div class="card"><div class="bwrap"><table class="btab"><thead><tr><th class="l tn">공종</th><th>공정률 계약수량</th>${C.map(c => `<th>${esc(c.name)}</th>`).join('')}<th>합계 확인</th></tr></thead><tbody>
     ${cache.trades.map(t => { const q = cq(t.id), s = cqSum(t.id), ok = Math.abs(s - bN(t.qty)) < 1e-6;
-      return `<tr data-tid="${t.id}"><td class="l">${esc(t.name)}<br><small class="hint">${esc(t.code || '')} · ${esc(t.unit || '')}</small></td><td>${bF(t.qty)}</td>${C.map(c => `<td><input class="bin" data-bcq="${t.id}:${c.id}" type="number" inputmode="decimal" value="${q[c.id]}"></td>`).join('')}<td class="bck">${ok ? '✔' : `<span class="bad">🔴 ${fmtN(s)}</span>`}</td></tr>`; }).join('')}
+      return `<tr data-tid="${t.id}"><td class="l tn">${esc(t.name)}<br><small class="hint">${esc(t.code || '')} · ${esc(t.unit || '')}</small></td><td>${bF(t.qty)}</td>${C.map(c => `<td><input class="bin" data-bcq="${t.id}:${c.id}" type="number" inputmode="decimal" value="${q[c.id]}"></td>`).join('')}<td class="bck">${ok ? '✔' : `<span class="bad">🔴 ${fmtN(s)}</span>`}</td></tr>`; }).join('')}
   </tbody></table></div></div>`;
 }
 /* 대조표 · 이력 · 상계 장부 */
@@ -2740,17 +2744,17 @@ function bLed() {
 function bLedHTML() {
   const C = bill.contracts, rows = bLed(), ms = mainsSorted();
   const offs = []; for (const m of ms) if (m.locked && m.snap) for (const [tid, p] of Object.entries(m.snap)) { const pi = p.in || null, ps = p.set || (p.neg != null ? p : null); if ((pi && pi.neg) || (ps && ps.neg)) offs.push({ m, tid, pi, ps }); }
-  const kc = x => `<td class="ksep">${bF(x.dc)}</td><td>${bF(x.sub)}${x.sub > x.dc + 1e-6 ? ' <span class="bad">🔴</span>' : ''}<br><small class="hint">미신청 ${bF(x.unclaimed)}</small></td><td class="l">${C.map(c => `<small class="hint">${esc(c.name.replace(/\s*\(.*\)/, ''))}</small> ${bF(x.cum[c.id])}`).join('<br>')}</td><td>${bF(x.wait)}</td>`;
+  const kc = x => `<td class="ksep">${bF(x.dc)}</td><td>${bF(x.sub)}${x.sub > x.dc + 1e-6 ? ' <span class="bad">🔴</span>' : ''} <small class="hint">(미신청 ${bF(x.unclaimed)})</small></td><td class="l">${C.map(c => `<small class="hint">${esc(cShort(c))}</small> ${bF(x.cum[c.id])}`).join(' · ')}</td><td>${bF(x.wait)}</td>`;
   return `<div class="card"><div class="kv" style="margin:0"><b>대조표 (오늘 기준)</b><button class="btn ghost sm" id="bl-csv">📤 대조표 CSV</button></div>
     <small class="hint">시공 누계 → 협력사 신청 누계 → 도급 누계(계약별) → 도급 대기 · 반입 / 설치 열로 구분</small>
-    <div class="bwrap"><table class="btab"><thead><tr><th class="l" rowspan="2">공종</th><th rowspan="2" class="l">계약</th><th colspan="4" class="grp">반입</th><th colspan="4" class="grp">설치</th><th rowspan="2">상계 대기<br><small>반입 / 설치</small></th></tr>
+    <div class="bwrap"><table class="btab"><thead><tr><th class="l tn" rowspan="2">공종</th><th rowspan="2" class="l">계약</th><th colspan="4" class="grp">반입</th><th colspan="4" class="grp">설치</th><th rowspan="2">상계 대기 <small>반입/설치</small></th></tr>
       <tr>${['in', 'set'].map(() => '<th class="ksep">시공 누계</th><th>협력사 신청</th><th class="l">도급 누계</th><th>도급 대기</th>').join('')}</tr></thead><tbody>
-    ${rows.map(r => `<tr class="tfirst"><td class="l">${esc(r.t.name)}<br><small class="hint">${esc(r.t.unit || '')}</small></td><td class="l">${C.map(c => `<small class="hint">${esc(c.name.replace(/\s*\(.*\)/, ''))}</small> ${bF(r.q[c.id])}`).join('<br>')}</td>${kc(r.ks.in)}${kc(r.ks.set)}<td>${r.ks.in.pend || r.ks.set.pend ? `<span style="color:var(--warn)">${bF(r.ks.in.pend)} / ${bF(r.ks.set.pend)}</span>` : '-'}</td></tr>`).join('') || '<tr><td class="l hint" colspan="11">아직 시공·신청 기록이 없어요</td></tr>'}
+    ${rows.map(r => `<tr class="tfirst"><td class="l tn">${esc(r.t.name)} <small class="hint">${esc(r.t.unit || '')}</small></td><td class="l">${C.map(c => `<small class="hint">${esc(cShort(c))}</small> ${bF(r.q[c.id])}`).join(' · ')}</td>${kc(r.ks.in)}${kc(r.ks.set)}<td>${r.ks.in.pend || r.ks.set.pend ? `<span style="color:var(--warn)">${bF(r.ks.in.pend)} / ${bF(r.ks.set.pend)}</span>` : '-'}</td></tr>`).join('') || '<tr><td class="l hint" colspan="11">아직 시공·신청 기록이 없어요</td></tr>'}
     </tbody></table></div></div>
   <div class="card"><b>상계 장부</b> <small class="hint">도급 회차를 확정할 때마다 감(−) 물량의 상계 대기를 기록해요</small>
-    <div class="bwrap"><table class="btab"><thead><tr><th class="l" rowspan="2">도급 회차</th><th class="l" rowspan="2">공종</th><th colspan="2" class="grp">반입</th><th colspan="2" class="grp">설치</th><th class="l" rowspan="2">처리</th></tr><tr><th class="ksep">감 물량</th><th>대기 누계</th><th class="ksep">감 물량</th><th>대기 누계</th></tr></thead><tbody>
+    <div class="bwrap"><table class="btab"><thead><tr><th class="l" rowspan="2">도급 회차</th><th class="l tn" rowspan="2">공종</th><th colspan="2" class="grp">반입</th><th colspan="2" class="grp">설치</th><th class="l" rowspan="2">처리</th></tr><tr><th class="ksep">감 물량</th><th>대기 누계</th><th class="ksep">감 물량</th><th>대기 누계</th></tr></thead><tbody>
     ${offs.map(o => { const done = (!o.pi || o.pi.done || !o.pi.neg) && (!o.ps || o.ps.done || !o.ps.neg);
-      return `<tr class="tfirst"><td class="l">${esc(mainName(o.m))}${o.m.kind === 'final' ? ' 🏁' : ''}<br><small class="hint">${esc(o.m.date)}</small></td><td class="l">${esc(tradeName(o.tid))}</td><td class="ksep">${o.pi ? bF(o.pi.neg) : '-'}</td><td>${o.pi ? bF(o.pi.pend) : '-'}</td><td class="ksep">${o.ps ? bF(o.ps.neg) : '-'}</td><td>${o.ps ? bF(o.ps.pend) : '-'}</td><td class="l">${done ? '✅ 상계 완료' : '대기'}</td></tr>`; }).join('') || '<tr><td class="l hint" colspan="7">아직 기록이 없어요</td></tr>'}
+      return `<tr class="tfirst"><td class="l">${esc(mainName(o.m))}${o.m.kind === 'final' ? ' 🏁' : ''} <small class="hint">${esc(o.m.date)}</small></td><td class="l tn">${esc(tradeName(o.tid))}</td><td class="ksep">${o.pi ? bF(o.pi.neg) : '-'}</td><td>${o.pi ? bF(o.pi.pend) : '-'}</td><td class="ksep">${o.ps ? bF(o.ps.neg) : '-'}</td><td>${o.ps ? bF(o.ps.pend) : '-'}</td><td class="l">${done ? '✅ 상계 완료' : '대기'}</td></tr>`; }).join('') || '<tr><td class="l hint" colspan="7">아직 기록이 없어요</td></tr>'}
     </tbody></table></div></div>
   <div class="card"><b>회차 이력</b>
     ${[...bill.subs.map(s => ({ d: s.date, t: `협력사 · ${subName(s)} · ${cache.trades.filter(t => lnV(s, t.id, 'in') || lnV(s, t.id, 'set')).length}개 공종`, k: s.locked ? '확정' : '작성 중', sim: s.sim })), ...bill.mains.map(m => ({ d: m.date, t: `도급 · ${mainName(m)}${m.kind === 'final' ? ' (개산급)' : ''} · 협력사 ${(m.subIds || []).map(id => subName(bill.subs.find(s => s.id === id))).join(', ')}`, k: m.locked ? '확정' : '작성 중', sim: m.sim }))].sort((a, b) => a.d < b.d ? 1 : -1).map(h => `<div class="kv" style="margin:6px 0"><span>${fmtDate(h.d)} ${esc(h.t)}${h.sim ? ' 🧪' : ''}</span><span class="tag">${h.k}</span></div>`).join('') || '<div class="hint">없음</div>'}</div>`;
@@ -3502,7 +3506,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '3.2 (2026-12-05)';
+const APP_VER = '3.2.1 (2026-12-05)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -3552,9 +3556,19 @@ let lastPageKey = '';
 const pageKey = () => [state.tab, state.sub, state.ll, state.dsec, state.mtab, state.hbs, form ? 'f' : '', state.tab === 'man' && hbform && hbform.rec ? 'h' + hbform.rec.id : ''].join('|');
 function render() {
   const h = pageHTML(); if (h == null) return; const app = $('#app'), k = pageKey();
-  app.innerHTML = h; bind();
+  app.innerHTML = h; bind(); setTimeout(scrollBtns, 50);
   if (k !== lastPageKey) { lastPageKey = k; app.classList.remove('pg-in'); void app.offsetWidth; app.classList.add('pg-in'); }
 }
+/* 긴 화면: 맨 위 / 맨 아래 버튼 */
+function scrollBtns() {
+  let el = $('#scrollbtns');
+  if (!el) { el = document.createElement('div'); el.id = 'scrollbtns'; el.innerHTML = '<button id="sb-top" aria-label="맨 위로">▲</button><button id="sb-bot" aria-label="맨 아래로">▼</button>'; document.body.appendChild(el);
+    $('#sb-top').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' }); $('#sb-bot').onclick = () => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' }); }
+  const long = document.documentElement.scrollHeight > window.innerHeight * 1.3, vw = $('#viewer');
+  el.hidden = !long || !!vw;
+}
+window.addEventListener('scroll', () => { const el = $('#scrollbtns'); if (el && !el.hidden) { const y = window.scrollY, max = document.documentElement.scrollHeight - window.innerHeight; $('#sb-top').style.opacity = y < 80 ? .35 : 1; $('#sb-bot').style.opacity = y > max - 80 ? .35 : 1; } }, { passive: true });
+window.addEventListener('resize', () => scrollBtns());
 /* 홈 그림을 미리 불러와 두기 (홈에 올 때 깜빡임 없게) */
 const imgKeep = [];
 function preloadChars() {
@@ -3565,7 +3579,7 @@ function liveUpdate() {
   const cur = $('#live'), h = pageHTML(); if (h == null) return;
   if (!cur) { $('#app').innerHTML = h; bind(); return; }
   const tmp = document.createElement('div'); tmp.innerHTML = h; const neu = tmp.querySelector('#live');
-  if (neu) cur.replaceWith(neu); bind();
+  if (neu) cur.replaceWith(neu); bind(); setTimeout(scrollBtns, 50);
 }
 function bind() {
   const on = (id, fn, ev = 'click') => { const e = $('#' + id); if (!e) return; const k = '_on_' + ev; if (e[k]) e.removeEventListener(ev, e[k]); e[k] = fn; e.addEventListener(ev, fn); };
