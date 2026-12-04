@@ -236,6 +236,10 @@ header .hd-d{font-size:14px;opacity:.8;white-space:nowrap}
 .scene::before{content:"";position:absolute;left:14%;right:14%;top:22%;bottom:0;background:var(--scene2);border-radius:999px 999px 0 0}
 .scene::after{content:"";position:absolute;left:0;right:0;bottom:7px;height:3px;background:var(--rail)}
 .scene>*{position:relative;z-index:1}
+.scene.full img{background:var(--scene)}
+#app.pg-in{animation:pgIn .2s ease-out}
+@keyframes pgIn{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#app.pg-in{animation:none}}
 .scene img.ci{height:92px;width:auto;max-width:92%;object-fit:contain;margin-bottom:2px}
 .scene svg{display:block}
 /* 아이패드 Safari: 비율만으로 높이를 잡으면 0이 되므로 그림이 직접 높이를 만든다 */
@@ -1506,10 +1510,11 @@ let charUrl = {};
 async function loadCharImgs() {
   Object.values(charUrl).forEach(u => URL.revokeObjectURL(u)); charUrl = {};
   for (const sl of CHAR_SLOTS) { try { const m = await dbGet('meta', 'img-' + sl.k); if (m && m.blob) charUrl[sl.k] = URL.createObjectURL(m.blob); } catch (e) { } }
+  imgKeep.length = 0; preloadChars();
 }
 const charSrc = k => charUrl[k] || (CHAR_BUILTIN[k] ? `img/${k}.jpg` : '');
 /* 그림 칸: 내 사진 → 기본 그림(img/) → 평면 캐릭터 순서 */
-const sceneHTML = (k, svg) => { const src = charSrc(k); return src ? `<div class="scene full"><img src="${src}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('full');this.replaceWith(document.createRange().createContextualFragment(CHAR_SVG['${k}']||CHAR_SVG.lesson))"></div>` : `<div class="scene">${svg || CHAR_SVG[k]}</div>`; };
+const sceneHTML = (k, svg) => { const src = charSrc(k); return src ? `<div class="scene full"><img src="${src}" alt="" decoding="async" onerror="this.parentNode.classList.remove('full');this.replaceWith(document.createRange().createContextualFragment(CHAR_SVG['${k}']||CHAR_SVG.lesson))"></div>` : `<div class="scene">${svg || CHAR_SVG[k]}</div>`; };
 const dayBefore = d => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() - 1); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
 function homeState() {
   const t = today(), rows = calcProgress(t), o = overall(rows), oy = overall(calcProgress(dayBefore(t)));
@@ -3137,7 +3142,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '2.9.1 (2026-12-04)';
+const APP_VER = '2.9.2 (2026-12-04)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -3181,7 +3186,19 @@ function pageHTML() {
   else html += dataHTML();
   return html;
 }
-function render() { const h = pageHTML(); if (h == null) return; $('#app').innerHTML = h; bind(); }
+/* 다른 화면으로 바뀔 때만 부드럽게 나타나기 (같은 화면 안 갱신은 그대로) */
+let lastPageKey = '';
+const pageKey = () => [state.tab, state.sub, state.ll, state.dsec, state.mtab, state.hbs, form ? 'f' : '', state.tab === 'man' && hbform && hbform.rec ? 'h' + hbform.rec.id : ''].join('|');
+function render() {
+  const h = pageHTML(); if (h == null) return; const app = $('#app'), k = pageKey();
+  app.innerHTML = h; bind();
+  if (k !== lastPageKey) { lastPageKey = k; app.classList.remove('pg-in'); void app.offsetWidth; app.classList.add('pg-in'); }
+}
+/* 홈 그림을 미리 불러와 두기 (홈에 올 때 깜빡임 없게) */
+const imgKeep = [];
+function preloadChars() {
+  for (const sl of CHAR_SLOTS) { const src = charSrc(sl.k); if (!src) continue; const im = new Image(); im.decoding = 'async'; im.src = src; imgKeep.push(im); if (im.decode) im.decode().catch(() => { }); }
+}
 /* 검색칸은 그대로 두고 결과만 새로 그림 (아이패드 한글 입력이 자음·모음으로 갈라지지 않게) */
 function liveUpdate() {
   const cur = $('#live'), h = pageHTML(); if (h == null) return;
