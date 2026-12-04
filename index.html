@@ -47,6 +47,11 @@ nav button.on{color:var(--pri);font-weight:700}
 .item{cursor:pointer}
 .item .t{font-weight:700}
 .item .m{font-size:14px;color:var(--sub);margin-top:2px}
+.lcard .lc-h{display:flex;gap:10px;align-items:flex-start}.lcard .lc-main{flex:1;min-width:0}
+.lcard .lc-d{font-size:15px;font-weight:700;color:var(--acc)}.lcard .lc-d small{color:var(--sub);font-weight:400;font-size:12px}
+.lcard .lc-t{font-size:19px;font-weight:700;line-height:1.35;margin:2px 0 4px;color:var(--tx);word-break:keep-all;overflow-wrap:anywhere}
+.lcard .lc-s{font-size:13px;color:var(--sub);margin-top:3px;line-height:1.5}.lcard .lc-s b{color:var(--tx);font-weight:600}.lc-sep{margin:0 6px;color:var(--line)}
+.lcard .lc-tags{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 0}.tag.star{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);margin-right:4px}
 .tag.bad{color:var(--bad);border-color:var(--bad)}
 .tag.ok{color:var(--ok);border-color:var(--ok)}
@@ -918,13 +923,18 @@ function listHTML() {
   </div>
   ${state.impOnly || state.lFrom || state.lTo || toks.length ? `<div class="btns" style="margin:0 0 12px">${rows.length ? '<button class="btn ghost sm" id="l-csv">📊 이 목록만 엑셀(CSV)로 내보내기</button>' : ''}<button class="btn ghost sm" id="l-clear">필터 지우기</button></div>` : ''}
   ${rows.map(l => {
-    const names = [...new Set((l.results || []).map(r => tradeName(r.tradeId)))].join(', ') || l.trade || '(공종 없음)';
+    const names = [...new Set((l.results || []).map(r => tradeName(r.tradeId)))].join(', ') || l.trade || '';
     const cc = ckCounts(l), ok = cc.ok, ng = cc.ng;
-    return `<div class="card item" data-open="${l.id}" ${l.important ? 'style="border-color:var(--warn)"' : ''}>
-    <div class="t" style="display:flex;gap:8px;align-items:flex-start"><span style="flex:1">${l.important ? '⭐ ' : ''}${fmtDate(l.date)} <small class="hint">${esc(l.date.slice(0, 4))}</small> · ${esc(names)} ${l.section ? '· ' + esc(l.section) : ''}</span><button type="button" class="btn danger sm" data-ldel="${l.id}" aria-label="이 일보 삭제" style="flex:none">🗑 삭제</button></div>
-    ${l.progress ? `<div class="m">${esc(l.progress.slice(0, 80))}</div>` : ''}
-    ${l.special ? `<div class="m" style="color:var(--tx)">📌 ${esc(l.special.slice(0, 120))}</div>` : ''}
-    <div style="margin-top:6px">${crewText(l) ? `<span class="tag">👷 ${esc(crewText(l))}</span>` : ''}${eqText(l) ? `<span class="tag">🚜 ${esc(eqText(l))}</span>` : ''}${(l.entries || []).length ? `<span class="tag">📐 도면 입력 ${l.entries.length}건</span>` : ''}${ok || ng ? `<span class="tag ${ng ? 'bad' : 'ok'}">체크 ✔${ok}${ng ? ' ✖' + ng : ''}</span>` : ''}${ng ? `<div class="m" style="color:var(--bad)">✖ ${esc(ckSummaryText(l, true).slice(0, 120))}</div>` : ''}${l.drawing === 'diff' ? '<span class="tag bad">도면 차이</span>' : ''}${(l.photoIds || []).length ? `<span class="tag">📷 ${l.photoIds.length}</span>` : ''}${l.archived ? `<span class="tag">📦 사진 ${l.archived}장 백업됨</span>` : ''}</div>
+    const res = (l.results || []).filter(r => r.tradeId && (num(r.inQty) || num(r.setQty)));
+    const rq = r => [num(r.setQty) ? '설치 ' + fmtN(r.setQty) : '', num(r.inQty) ? '반입 ' + fmtN(r.inQty) : ''].filter(Boolean).join(' · ') + ((tradeById(r.tradeId) || {}).unit ? ' ' + tradeById(r.tradeId).unit : '');
+    const rtxt = res.slice(0, 2).map(r => `${esc(tradeName(r.tradeId))} <b>${esc(rq(r))}</b>`).join('<span class="lc-sep">·</span>') + (res.length > 2 ? ` <span class="hint">외 ${res.length - 2}건</span>` : '');
+    const title = (l.progress || '').split('\n').map(x => x.trim()).find(Boolean) || names || '(작업내용 없음)';
+    return `<div class="card item lcard" data-open="${l.id}" ${l.important ? 'style="border-color:var(--warn)"' : ''}>
+    <div class="lc-h"><div class="lc-main"><div class="lc-d">${fmtDate(l.date)} <small>${esc(l.date.slice(0, 4))}</small></div><div class="lc-t">${esc(title.length > 70 ? title.slice(0, 70) + '…' : title)}</div></div><button type="button" class="btn danger sm" data-ldel="${l.id}" aria-label="이 일보 삭제" style="flex:none">🗑 삭제</button></div>
+    ${res.length ? `<div class="lc-s">📊 ${rtxt}</div>` : ''}
+    ${l.special ? `<div class="lc-s" style="color:var(--warn)">📌 ${esc(l.special.slice(0, 100))}</div>` : ''}
+    ${ng ? `<div class="lc-s" style="color:var(--bad)">✖ ${esc(ckSummaryText(l, true).slice(0, 100))}</div>` : ''}
+    <div class="lc-tags">${l.important ? '<span class="tag star">⭐ 중요</span>' : ''}${l.section ? `<span class="tag">📍 ${esc(l.section)}</span>` : ''}${crewText(l) ? `<span class="tag">👷 ${esc(crewText(l))}</span>` : ''}${eqText(l) ? `<span class="tag">🚜 ${esc(eqText(l))}</span>` : ''}${(l.photoIds || []).length ? `<span class="tag">📷 ${l.photoIds.length}</span>` : ''}${(l.entries || []).length ? `<span class="tag">📐 도면 입력 ${l.entries.length}건</span>` : ''}${ok || ng ? `<span class="tag ${ng ? 'bad' : 'ok'}">체크 ✔${ok}${ng ? ' ✖' + ng : ''}</span>` : ''}${l.drawing === 'diff' ? '<span class="tag bad">도면 차이</span>' : ''}${l.archived ? `<span class="tag">📦 사진 ${l.archived}장 백업됨</span>` : ''}</div>
   </div>`; }).join('') || '<div class="card"><small class="hint">해당하는 일보가 없어요.</small></div>'}</div>`;
 }
 function logTabHTML() {
@@ -1545,7 +1555,7 @@ function homeHTML() {
   const recent = cache.logs.slice(0, 3).map(l => { const [, lm, ld] = l.date.split('-').map(Number); const tr = (l.results || []).map(r => tradeName(r.tradeId)).filter(Boolean); return `<div class="rl" data-openlog="${esc(l.id)}"><div class="dt">${lm}/${ld}<small>${DOW[new Date(l.date + 'T00:00').getDay()]}</small></div><div class="bd"><b>${l.important ? '⭐ ' : ''}${esc(l.section || (tr[0] || l.trade || '작업일보'))}</b><small>${esc(tr.length ? tr.join(' · ') : (l.progress || '').slice(0, 60) || '내용 없음')}</small></div></div>`; }).join('');
   return `<div class="h-hero"><div class="hx"><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip amb">오늘의 신호</span><span class="chip gry">${m}월 ${d}일 ${DOW[new Date(t + 'T00:00').getDay()]}요일</span></div>
     <div class="ht">${heroT}</div>
-    <div class="hb"><button class="btn cta" data-go="log-new">📝 ${S.written ? '일보 더 쓰기' : '오늘 일보 쓰기'}</button>${S.newer ? '<button class="btn ghost" data-go="man">📘 편람 확인</button>' : ''}</div></div>
+    <div class="hb"><button class="btn cta" data-go="log-today">📝 ${S.written ? '오늘 일보 열기' : '오늘 일보 쓰기'}</button>${S.written ? '<button class="btn ghost" data-go="log-new">＋ 새 일보</button>' : ''}${S.newer ? '<button class="btn ghost" data-go="man">📘 편람 확인</button>' : ''}</div></div>
     <div style="flex:none">${CHAR_SVG[heroK]}</div></div>
   <div class="hcards">
     ${card('log', '📝', '작업일보', S.written ? ['작성 완료', 'grn'] : ['작성 전', 'amb'], sceneHTML(S.written ? 'log_on' : 'log_off'), `오늘 · ${m}/${d}`, `누적 ${cache.logs.length}건`)}
@@ -2617,7 +2627,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '2.5.1 (2026-12-04)';
+const APP_VER = '2.6 (2026-12-04)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -2742,6 +2752,7 @@ function bindPhotoRm() {
 }
 const go = async tab => {
   if (!(await leaveLogOK())) return;
+  if (tab === 'log-today') { const tl = cache.logs.find(l => l.date === today()); if (tl) { state.tab = 'log'; mform = null; dform = null; hbform = null; await startLog(tl.id); window.scrollTo(0, 0); return; } tab = 'log-new'; }
   let newLog = false; if (tab === 'log-new') { tab = 'log'; newLog = true; }
   if (state.tab === 'journal') collectJournal();
   if (tab !== 'ref') mform = null;
