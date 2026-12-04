@@ -51,6 +51,10 @@ nav button.on{color:var(--pri);font-weight:700}
 .rpph{position:relative;border-radius:10px;overflow:hidden;border:3px solid transparent;background:var(--bg);cursor:pointer;aspect-ratio:4/3}.rpph img{width:100%;height:100%;object-fit:cover;display:block}
 .rpph.on{border-color:var(--acc)}.rpph .no{position:absolute;top:6px;left:6px;min-width:28px;height:28px;border-radius:99px;background:var(--acc);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:15px}.rpph:not(.on) .no{display:none}
 .rpph .k{position:absolute;left:6px;right:6px;bottom:6px;min-height:34px;border-radius:8px;border:0;background:rgba(0,0,0,.72);color:#fff;font-size:14px;font-weight:600}.rpph .k0{position:absolute;left:6px;bottom:6px;font-size:11px;background:rgba(0,0,0,.55);color:#fff;padding:2px 6px;border-radius:6px}
+.bwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:8px}.btab{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+.btab th,.btab td{border-bottom:1px solid var(--line);padding:7px 5px;text-align:right;vertical-align:middle;white-space:nowrap}.btab th{font-size:12px;color:var(--sub);font-weight:700;background:var(--bg);position:sticky;top:0}
+.btab .l{text-align:left;white-space:normal;min-width:120px}.btab tr.err td{background:color-mix(in srgb,var(--bad) 7%,transparent)}.btab input.bin{width:84px;min-height:38px;padding:4px 6px;text-align:right;margin:0}.btab input[data-bmmemo]{min-height:34px;margin-top:4px;font-size:13px}
+.bad{color:var(--bad);font-weight:700}
 .lcard .lc-h{display:flex;gap:10px;align-items:flex-start}.lcard .lc-main{flex:1;min-width:0}
 .lcard .lc-d{font-size:15px;font-weight:700;color:var(--acc)}.lcard .lc-d small{color:var(--sub);font-weight:400;font-size:12px}
 .lcard .lc-t{font-size:19px;font-weight:700;line-height:1.35;margin:2px 0 4px;color:var(--tx);word-break:keep-all;overflow-wrap:anywhere}
@@ -1206,6 +1210,7 @@ async function buildBackup(kind = 'all', incFiles = false) {
     for (const p of await dbAll('photos')) data.photos.push({ id: p.id, logId: p.logId, caption: p.caption, kind: p.kind, data: await blobToDataURL(p.blob) });
     data.annots = await dbAll('annots');
     data.charImgs = []; for (const m of await dbAll('meta')) if (m.k.startsWith('img-') && m.blob) data.charImgs.push({ k: m.k, data: await blobToDataURL(m.blob) });
+    if (bill) data.bill = bill;
     { const t = await dbGet('meta', 'rptTpl'); data.rpt = { info: rptInfo, tpl: t && t.blob ? { name: t.name, at: t.at, data: await blobToDataURL(t.blob) } : null }; }
     if (incFiles) { data.files = []; for (const f of await dbAll('files')) data.files.push({ id: f.id, name: f.name, type: f.type, size: f.size, data: await blobToDataURL(f.blob) }); }
   }
@@ -1296,7 +1301,7 @@ async function gdTest() {
   catch (e) { gdrive.ok = false; gdrive.err = e.message; await gdSave(); toast('연결 실패: ' + e.message); }
   if (state.tab === 'data') render();
 }
-function gdSig() { return [cache.logs, cache.journals, cache.trades, cache.drawings, cache.stars, cache.specs, cache.hbs].map(a => a.length + ':' + a.reduce((m, x) => Math.max(m, x.updatedAt || x.createdAt || 0), 0)).join('|'); }
+function gdSig() { return [cache.logs, cache.journals, cache.trades, cache.drawings, cache.stars, cache.specs, cache.hbs].map(a => a.length + ':' + a.reduce((m, x) => Math.max(m, x.updatedAt || x.createdAt || 0), 0)).join('|') + '|b' + (bill ? bill.updatedAt : 0); }
 async function gdUpload(manual) {
   if (!gdrive || !gdrive.url || gdBusy) return;
   if (!navigator.onLine) { if (manual) toast('인터넷이 연결되지 않았어요'); return; }
@@ -1384,6 +1389,7 @@ async function importJSON(file) {
     for (const a of d.annots || []) await dbPut('annots', a);
     for (const c of d.charImgs || []) await dbPut('meta', { k: c.k, blob: await (await fetch(c.data)).blob() });
     if ((d.charImgs || []).length) await loadCharImgs();
+    if (d.bill) { bill = d.bill; await dbPut('meta', { k: 'bill', v: bill }); }
     if (d.rpt) { if (d.rpt.info) { await dbPut('meta', { k: 'rptInfo', v: d.rpt.info }); rptInfo = Object.assign({ proj: '', author: '' }, d.rpt.info); } if (d.rpt.tpl) await dbPut('meta', { k: 'rptTpl', name: d.rpt.tpl.name, at: d.rpt.tpl.at, blob: await (await fetch(d.rpt.tpl.data)).blob() }); }
     for (const f of d.files || []) await dbPut('files', { id: f.id, name: f.name, type: f.type, size: f.size, blob: await (await fetch(f.data)).blob() });
     for (const m of d.meta || []) { await dbPut('meta', m); if (m.k === 'starTpl') starTpl = m.v; }
@@ -1504,7 +1510,7 @@ function dataHTML() {
 /* ---------- 캐릭터 (신호돌이 · 뚜벅이) ---------- */
 const CHAR_SVG = {"log_on": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 78L98 80\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><rect x=\"94\" y=\"62\" width=\"22\" height=\"28\" rx=\"3\" fill=\"#E5E7EB\"/><rect x=\"100\" y=\"59\" width=\"10\" height=\"6\" rx=\"2\" fill=\"#FFB000\"/><path d=\"M98 72h14M98 78h14M98 84h9\" stroke=\"#9CA3AF\" stroke-width=\"2\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M45 52q5-6 10 0M65 52q5-6 10 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M50 58q10 10 20 0z\" fill=\"#1B1F24\"/><circle cx=\"42\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"78\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"11\" fill=\"#22C55E\" opacity=\".3\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#22C55E\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "log_off": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 78L98 80\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><rect x=\"94\" y=\"62\" width=\"22\" height=\"28\" rx=\"3\" fill=\"#E5E7EB\"/><rect x=\"100\" y=\"59\" width=\"10\" height=\"6\" rx=\"2\" fill=\"#FFB000\"/><path d=\"M98 72h14M98 78h14M98 84h9\" stroke=\"#9CA3AF\" stroke-width=\"2\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><circle cx=\"50\" cy=\"50\" r=\"3.5\" fill=\"#1B1F24\"/><circle cx=\"70\" cy=\"50\" r=\"3.5\" fill=\"#1B1F24\"/><path d=\"M53 58q7 5 14 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"11\" fill=\"#FFB000\" opacity=\".3\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#FFB000\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "prog_on": "<svg role=\"img\" aria-label=\"뚜벅이\" width=\"132\" height=\"82\" viewBox=\"0 0 160 100\"><path d=\"M0 88h160\" stroke=\"#5B6370\" stroke-width=\"3\"/><rect x=\"6\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"28\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"50\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"72\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"94\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"116\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"138\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><path d=\"M4 46h18M0 56h20M6 66h14\" stroke=\"#9BA3AE\" stroke-width=\"3\" stroke-linecap=\"round\" opacity=\".7\"/><path d=\"M128 52l32-10v28z\" fill=\"#FFF6D5\" opacity=\".22\"/><circle cx=\"78\" cy=\"18\" r=\"9\" fill=\"#FFB000\" opacity=\".3\"/><rect x=\"72\" y=\"12\" width=\"12\" height=\"10\" rx=\"4\" fill=\"#FFB000\"/><rect x=\"46\" y=\"22\" width=\"64\" height=\"14\" rx=\"6\" fill=\"#E59A00\"/><rect x=\"30\" y=\"32\" width=\"98\" height=\"44\" rx=\"13\" fill=\"#FFB000\"/><rect x=\"44\" y=\"40\" width=\"50\" height=\"24\" rx=\"8\" fill=\"#1A1D23\"/><circle cx=\"60\" cy=\"52\" r=\"4.5\" fill=\"#fff\"/><circle cx=\"76\" cy=\"52\" r=\"4.5\" fill=\"#fff\"/><circle cx=\"61.5\" cy=\"52.5\" r=\"2\" fill=\"#111\"/><circle cx=\"77.5\" cy=\"52.5\" r=\"2\" fill=\"#111\"/><path d=\"M63 59q5 3 10 0\" stroke=\"#fff\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"120\" cy=\"54\" r=\"5\" fill=\"#FFF6D5\"/><rect x=\"30\" y=\"66\" width=\"98\" height=\"6\" fill=\"#1A1D23\" opacity=\".35\"/><circle cx=\"52\" cy=\"78\" r=\"9\" fill=\"#2B3038\" stroke=\"#5B6370\" stroke-width=\"2\"/><circle cx=\"52\" cy=\"78\" r=\"3\" fill=\"#9CA3AF\"/><circle cx=\"106\" cy=\"78\" r=\"9\" fill=\"#2B3038\" stroke=\"#5B6370\" stroke-width=\"2\"/><circle cx=\"106\" cy=\"78\" r=\"3\" fill=\"#9CA3AF\"/></svg>", "prog_off": "<svg role=\"img\" aria-label=\"뚜벅이\" width=\"132\" height=\"82\" viewBox=\"0 0 160 100\"><path d=\"M0 88h160\" stroke=\"#5B6370\" stroke-width=\"3\"/><rect x=\"6\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"28\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"50\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"72\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"94\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"116\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><rect x=\"138\" y=\"88\" width=\"10\" height=\"5\" fill=\"#3A414C\"/><circle cx=\"78\" cy=\"18\" r=\"9\" fill=\"#FFB000\" opacity=\".3\"/><rect x=\"72\" y=\"12\" width=\"12\" height=\"10\" rx=\"4\" fill=\"#FFB000\"/><rect x=\"46\" y=\"22\" width=\"64\" height=\"14\" rx=\"6\" fill=\"#E59A00\"/><rect x=\"30\" y=\"32\" width=\"98\" height=\"44\" rx=\"13\" fill=\"#FFB000\"/><rect x=\"44\" y=\"40\" width=\"50\" height=\"24\" rx=\"8\" fill=\"#1A1D23\"/><path d=\"M55 52h10M71 52h10\" stroke=\"#fff\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M63 59q5 3 10 0\" stroke=\"#fff\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"120\" cy=\"54\" r=\"5\" fill=\"#FFF6D5\"/><rect x=\"30\" y=\"66\" width=\"98\" height=\"6\" fill=\"#1A1D23\" opacity=\".35\"/><circle cx=\"52\" cy=\"78\" r=\"9\" fill=\"#2B3038\" stroke=\"#5B6370\" stroke-width=\"2\"/><circle cx=\"52\" cy=\"78\" r=\"3\" fill=\"#9CA3AF\"/><circle cx=\"106\" cy=\"78\" r=\"9\" fill=\"#2B3038\" stroke=\"#5B6370\" stroke-width=\"2\"/><circle cx=\"106\" cy=\"78\" r=\"3\" fill=\"#9CA3AF\"/></svg>", "hb_on": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M44 43l9 4M76 43l-9 4\" stroke=\"#1B1F24\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"51\" r=\"3.5\" fill=\"#1B1F24\"/><circle cx=\"70\" cy=\"51\" r=\"3.5\" fill=\"#1B1F24\"/><ellipse cx=\"60\" cy=\"61\" rx=\"4\" ry=\"5\" fill=\"#1B1F24\"/><circle cx=\"44\" cy=\"90\" r=\"11\" fill=\"#EF4444\" opacity=\".3\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#EF4444\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M90 72L102 44\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><rect x=\"92\" y=\"14\" width=\"24\" height=\"24\" rx=\"5\" fill=\"#EF4444\"/><path d=\"M104 20v9M104 33v.5\" stroke=\"#fff\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>", "hb_off": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 80L96 80\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M94 68h12v22H94zM106 68h12v22h-12z\" fill=\"#14B8A6\" stroke=\"#0F766E\" stroke-width=\"1.5\"/><path d=\"M106 68v22\" stroke=\"#E6FFFA\" stroke-width=\"1.5\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M45 52q5-6 10 0M65 52q5-6 10 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M50 58q10 10 20 0z\" fill=\"#1B1F24\"/><circle cx=\"42\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"78\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"11\" fill=\"#22C55E\" opacity=\".3\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#22C55E\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "draw": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 78L96 78\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><rect x=\"92\" y=\"62\" width=\"28\" height=\"22\" rx=\"2\" fill=\"#DBEAFE\"/><path d=\"M92 69h28M92 76h28M100 62v22M110 62v22\" stroke=\"#60A5FA\" stroke-width=\"1\"/><path d=\"M96 80l8-12 8 8\" stroke=\"#1D4ED8\" stroke-width=\"2\" fill=\"none\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M45 52q5-6 10 0M65 52q5-6 10 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M50 58q10 10 20 0z\" fill=\"#1B1F24\"/><circle cx=\"42\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"78\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"11\" fill=\"#22C55E\" opacity=\".3\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#22C55E\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "lesson": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 72L100 52\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"104\" cy=\"36\" r=\"14\" fill=\"#FFB000\" opacity=\".25\"/><circle cx=\"104\" cy=\"36\" r=\"8\" fill=\"#FFB000\"/><rect x=\"100\" y=\"43\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#9CA3AF\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M45 51q5 4 10 0M65 51q5 4 10 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M54 59q6 4 12 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "bk_ok": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 74L100 58\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M96 46h20a7 7 0 0 0 0-14 10 10 0 0 0-19-2 7 7 0 0 0-1 16z\" fill=\"#E5E7EB\"/><path d=\"M101 39l4 4 7-8\" stroke=\"#22C55E\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M45 52q5-6 10 0M65 52q5-6 10 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M50 58q10 10 20 0z\" fill=\"#1B1F24\"/><circle cx=\"42\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"78\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"11\" fill=\"#22C55E\" opacity=\".3\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#22C55E\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "bk_warn": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"63\" height=\"84\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 74L100 58\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><path d=\"M96 46h20a7 7 0 0 0 0-14 10 10 0 0 0-19-2 7 7 0 0 0-1 16z\" fill=\"#E5E7EB\"/><path d=\"M101 39l4 4 7-8\" stroke=\"#22C55E\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M44 43l9 4M76 43l-9 4\" stroke=\"#1B1F24\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"51\" r=\"3.5\" fill=\"#1B1F24\"/><circle cx=\"70\" cy=\"51\" r=\"3.5\" fill=\"#1B1F24\"/><ellipse cx=\"60\" cy=\"61\" rx=\"4\" ry=\"5\" fill=\"#1B1F24\"/><circle cx=\"44\" cy=\"90\" r=\"11\" fill=\"#EF4444\" opacity=\".3\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#EF4444\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "hero_todo": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"104\" height=\"138\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 74L104 52\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"105\" cy=\"48\" r=\"6\" fill=\"#232830\"/><path d=\"M112 40q4 4 0 9M116 36q6 7 0 16\" stroke=\"#FFB000\" stroke-width=\"2\" fill=\"none\" stroke-linecap=\"round\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><circle cx=\"50\" cy=\"50\" r=\"3.5\" fill=\"#1B1F24\"/><circle cx=\"70\" cy=\"50\" r=\"3.5\" fill=\"#1B1F24\"/><path d=\"M53 58q7 5 14 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"11\" fill=\"#FFB000\" opacity=\".3\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#FFB000\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "hero_done": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"104\" height=\"138\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><path d=\"M90 76L104 62\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"106\" cy=\"60\" r=\"6\" fill=\"#232830\"/><path d=\"M106 56v-9\" stroke=\"#232830\" stroke-width=\"5\" stroke-linecap=\"round\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M45 52q5-6 10 0M65 52q5-6 10 0\" stroke=\"#1B1F24\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/><path d=\"M50 58q10 10 20 0z\" fill=\"#1B1F24\"/><circle cx=\"42\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"78\" cy=\"58\" r=\"3.5\" fill=\"#F9A8A8\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"11\" fill=\"#22C55E\" opacity=\".3\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#22C55E\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/></svg>", "hero_warn": "<svg role=\"img\" aria-label=\"신호돌이\" width=\"104\" height=\"138\" viewBox=\"0 0 120 160\"><ellipse cx=\"60\" cy=\"152\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".35\"/><rect x=\"56\" y=\"112\" width=\"8\" height=\"34\" fill=\"#3A414C\"/><ellipse cx=\"50\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><ellipse cx=\"70\" cy=\"147\" rx=\"9\" ry=\"4.5\" fill=\"#3A414C\"/><path d=\"M30 78L18 92\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><circle cx=\"16\" cy=\"94\" r=\"5\" fill=\"#232830\"/><rect x=\"30\" y=\"26\" width=\"60\" height=\"88\" rx=\"16\" fill=\"#232830\" stroke=\"#3A414C\" stroke-width=\"2\"/><path d=\"M33 27Q60 -4 87 27Z\" fill=\"#FFB000\"/><rect x=\"25\" y=\"23\" width=\"70\" height=\"7\" rx=\"3.5\" fill=\"#E59A00\"/><rect x=\"58\" y=\"6\" width=\"4\" height=\"10\" rx=\"2\" fill=\"#E59A00\"/><rect x=\"37\" y=\"35\" width=\"46\" height=\"36\" rx=\"11\" fill=\"#EDEFF2\"/><path d=\"M44 43l9 4M76 43l-9 4\" stroke=\"#1B1F24\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"51\" r=\"3.5\" fill=\"#1B1F24\"/><circle cx=\"70\" cy=\"51\" r=\"3.5\" fill=\"#1B1F24\"/><ellipse cx=\"60\" cy=\"61\" rx=\"4\" ry=\"5\" fill=\"#1B1F24\"/><circle cx=\"44\" cy=\"90\" r=\"11\" fill=\"#EF4444\" opacity=\".3\"/><circle cx=\"44\" cy=\"90\" r=\"6\" fill=\"#EF4444\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M36 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"60\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M52 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><circle cx=\"76\" cy=\"90\" r=\"6\" fill=\"#11151A\" stroke=\"#3A414C\" stroke-width=\"1.5\"/><path d=\"M68 84q8-8 16 0\" stroke=\"#3A414C\" stroke-width=\"2.5\" fill=\"none\"/><path d=\"M90 72L102 44\" stroke=\"#232830\" stroke-width=\"6\" stroke-linecap=\"round\"/><rect x=\"92\" y=\"14\" width=\"24\" height=\"24\" rx=\"5\" fill=\"#EF4444\"/><path d=\"M104 20v9M104 33v.5\" stroke=\"#fff\" stroke-width=\"3.5\" stroke-linecap=\"round\"/></svg>"};
 /* ---------- 홈 · 공정률(도넛) · 임시저장 · 공종 CSV ---------- */
-const TITLES = { home: '홈', log: '작업일보', prog: '공정률', ref: '공종마스터', draw: '도면', man: '편람', journal: 'Lessons Learned', data: '설정 · 백업' };
+const TITLES = { bill: '기성 관리', home: '홈', log: '작업일보', prog: '공정률', ref: '공종마스터', draw: '도면', man: '편람', journal: 'Lessons Learned', data: '설정 · 백업' };
 const CHAR_SLOTS = [
   { k: 'log_off', card: '작업일보', st: '미작성 (오늘 일보 없음)' }, { k: 'log_on', card: '작업일보', st: '작성 완료 (오늘 일보 있음)' },
   { k: 'prog_on', card: '공정률', st: '상승 (오늘 실적으로 공정률이 오름)' }, { k: 'prog_off', card: '공정률', st: '미상승 (오늘 오른 공정률 없음)' },
@@ -1638,7 +1644,7 @@ function progHTML() {
     return `<div class="tcard" data-tid="${esc(r.t.id)}" role="button" tabindex="0"><div class="tt"><b>${esc(r.t.name)}</b><em>${pct(r.rate)}</em></div><div class="tbar"><i style="width:${Math.min(100, r.rate * 100).toFixed(1)}%"></i>${hasPlan ? `<u style="left:calc(${Math.min(100, r.plan * 100).toFixed(1)}% - 1px)"></u>` : ''}</div>
       <div class="tm"><span>반입 ${fmtN(r.cin)}/${fmtN(r.t.qty)} · 설치 ${fmtN(r.cset)}/${fmtN(r.t.qty)}${r.t.unit ? ` (${esc(r.t.unit)})` : ''}</span>${hasPlan ? `<b class="${d >= 0 ? 'pos' : 'neg'}">${d >= 0 ? '+' : ''}${(d * 100).toFixed(1)}%p</b>` : ''}</div>
       <div class="tm"><span>${r.last ? '최근 실적 ' + fmtDate(r.last) : '실적 없음'}${hasPlan ? ` · 계획 ${pct(r.plan)}` : ''}</span><b style="color:var(--pri)">${nLog ? `일보 ${nLog}건 ›` : ''}</b></div></div>`; }).join('');
-  const rpBtn = `<div class="btns" style="margin:-4px 0 12px"><button class="btn" id="p-month">📅 이번 달 실적 보고서 만들기</button></div>`;
+  const rpBtn = `<div class="btns" style="margin:-4px 0 12px"><button class="btn" id="p-month">📅 이번 달 실적 보고서 만들기</button><button class="btn" data-go="bill">💰 기성 관리 (협력사 · 도급)</button></div>`;
   return head + hero + rpBtn + `<div class="sec-h">공종별 실행률 <small class="hint" style="font-weight:400">${toks.length ? `검색 ${list.length}개 / 전체 ${rows.length}개` : `${rows.length}개`}</small><span style="font-weight:400;font-size:13px">${rows.some(r => r.t.plan !== '' && r.t.plan != null) ? '흰 선 = 계획' : ''}</span></div>${tools}<div id="live"><div class="tcards">${cards || '<div class="card"><small class="hint">검색에 맞는 공종이 없어요.</small></div>'}</div></div>
   <div style="height:10px"></div><small class="hint">실행공종률 = (반입률×반입가중치 + 설치률×설치가중치) ÷ (반입가중치+설치가중치). 전체 공정률 = 공종별 실행률의 전체가중치 가중평균이에요.${Math.abs(o.w - 100) > 0.01 ? ` 가중치 합계 ${fmtN(o.w)}% → 비율로 환산.` : ''} 이번 주는 일요일에 마감, 이번 달은 말일에 마감해서 비교해요.</small>`;
 }
@@ -2543,6 +2549,258 @@ function bindRptSet() {
   }, 'change');
 }
 
+/* ====================== 기성 연계 (협력사 매달 · 도급 3개월 · 개산급 상계) ====================== */
+let bill = null, billT = null;
+const BILL0 = () => ({ contracts: [{ id: 'c0', name: '원계약 (A2)' }, { id: 'c1', name: '추가계약 (장하)' }], qty: {}, subs: [], mains: [], updatedAt: 0 });
+async function billLoad() { try { const m = await dbGet('meta', 'bill'); bill = m && m.v ? m.v : BILL0(); } catch (e) { bill = BILL0(); } }
+function billSaveSoon() { bill.updatedAt = Date.now(); clearTimeout(billT); billT = setTimeout(() => dbPut('meta', { k: 'bill', v: bill }).catch(() => { }), 300); }
+async function billSaveNow() { bill.updatedAt = Date.now(); clearTimeout(billT); await dbPut('meta', { k: 'bill', v: bill }); }
+const bN = v => r6(num(v));
+const bF = v => { const n = r6(num(v)); return n ? fmtN(n) : '0'; };
+/* 계약별 수량 (없으면 원계약 = 공정률 계약수량) */
+function cq(tid) {
+  const t = tradeById(tid) || {}, q = bill.qty[tid] || {}, o = {};
+  bill.contracts.forEach((c, i) => o[c.id] = q[c.id] != null && q[c.id] !== '' ? bN(q[c.id]) : (i === 0 ? bN(t.qty) : 0));
+  return o;
+}
+const cqSum = tid => r6(Object.values(cq(tid)).reduce((a, b) => a + b, 0));
+/* 기준일까지 시공(설치) 누계 */
+function setCum(tid, d) { const t = tradeById(tid) || {}; let s = num(t.prevSet); for (const l of cache.logs) if (l.date <= d) for (const r of l.results || []) if (r.tradeId === tid) s += num(r.setQty); return r6(s); }
+const subsSorted = () => bill.subs.slice().sort((a, b) => a.no - b.no);
+const mainsSorted = () => bill.mains.slice().sort((a, b) => a.no - b.no);
+function subCum(tid, uptoNo, inclusive) { let s = 0; for (const r of bill.subs) if (inclusive ? r.no <= uptoNo : r.no < uptoNo) s += bN((r.lines || {})[tid]); return r6(s); }
+const subInMain = id => bill.mains.find(m => (m.subIds || []).includes(id));
+/* 도급 회차 계산 */
+function mainCalc(m) {
+  const ms = mainsSorted(), idx = ms.findIndex(x => x.id === m.id), prev = ms.slice(0, idx);
+  const incl = new Set(); for (const x of ms.slice(0, idx + 1)) for (const s of x.subIds || []) incl.add(s);
+  const prevIncl = new Set(); for (const x of prev) for (const s of x.subIds || []) prevIncl.add(s);
+  const rows = [];
+  for (const t of cache.trades) {
+    let C = 0, C0 = 0; for (const s of bill.subs) { const v = bN((s.lines || {})[t.id]); if (incl.has(s.id)) C += v; if (prevIncl.has(s.id)) C0 += v; }
+    const q = cq(t.id), prevCum = {}; bill.contracts.forEach(c => prevCum[c.id] = 0);
+    for (const x of prev) { const a = (x.alloc || {})[t.id] || {}; for (const c of bill.contracts) prevCum[c.id] = r6(prevCum[c.id] + bN(a[c.id])); }
+    const any = C || C0 || Object.values(q).some(v => v < 0 && m.kind === 'final') || Object.values(prevCum).some(Boolean);
+    if (!any) continue;
+    // 자동 목표 누계: 원계약 먼저 → 다음 계약 (양수만), 넘치면 마지막 양수 계약. 개산급이면 감(−)은 계약수량 그대로, 그만큼 양수 쪽을 더 채움
+    const target = {}; bill.contracts.forEach(c => target[c.id] = 0);
+    const pos = bill.contracts.filter(c => q[c.id] > 0), neg = bill.contracts.filter(c => q[c.id] < 0);
+    let rem = C; if (m.kind === 'final') { for (const c of neg) { target[c.id] = q[c.id]; rem -= q[c.id]; } }
+    for (const c of pos) { const take = Math.max(0, Math.min(rem, q[c.id])); target[c.id] = r6(take); rem = r6(rem - take); }
+    if (rem > 0) target[(pos[pos.length - 1] || bill.contracts[0]).id] += rem;
+    const auto = {}; bill.contracts.forEach(c => auto[c.id] = r6(target[c.id] - prevCum[c.id]));
+    const man = ((m.manual || {})[t.id]) || null, now = {};
+    bill.contracts.forEach(c => now[c.id] = m.locked ? bN(((m.alloc || {})[t.id] || {})[c.id]) : man && man.v && man.v[c.id] != null ? bN(man.v[c.id]) : auto[c.id]);
+    const cum = {}; bill.contracts.forEach(c => cum[c.id] = r6(prevCum[c.id] + now[c.id]));
+    const dC = r6(C - C0), sumNow = r6(Object.values(now).reduce((a, b) => a + b, 0));
+    const pend = r6(neg.reduce((a, c) => a + (q[c.id] - cum[c.id]), 0));   // 상계 대기 (음수)
+    const errs = [];
+    if (Math.abs(sumNow - dC) > 1e-6) errs.push(`도급 합계 ${fmtN(sumNow)} ≠ 협력사 ${fmtN(dC)}`);
+    for (const c of pos) if (cum[c.id] > q[c.id] + 1e-6) errs.push(`${c.name} 계약 초과`);
+    if (m.kind === 'final' && Math.abs(pend) > 1e-6) errs.push('상계 남음');
+    if (m.kind === 'final' && Math.abs(C - cqSum(t.id)) > 1e-6) errs.push(`협력사 누계 ${fmtN(C)} ≠ 계약 합계 ${fmtN(cqSum(t.id))}`);
+    rows.push({ t, q, C, C0, dC, now, auto, cum, prevCum, pend, man, errs });
+  }
+  return rows;
+}
+/* ---------- 화면 ---------- */
+const BS_TABS = [['sub', '협력사 회차'], ['main', '도급 회차'], ['ctr', '계약 수량'], ['led', '대조표·이력']];
+function billHTML() {
+  if (!bill) { billLoad().then(render); return '<div class="card hint">불러오는 중…</div>'; }
+  const bs = state.bs || 'sub';
+  const head = `<h2>💰 기성 관리</h2><div class="seg" style="margin-bottom:12px">${BS_TABS.map(([k, l]) => `<button data-bs="${k}" class="${bs === k ? 'on pri' : ''}">${l}</button>`).join('')}</div>`;
+  if (!cache.trades.length) return head + '<div class="card">공종이 없어요. 공정률 → 공종마스터에서 먼저 불러와 주세요.</div>';
+  return head + ({ sub: bSubHTML, main: bMainHTML, ctr: bCtrHTML, led: bLedHTML }[bs])();
+}
+/* 협력사 회차 */
+function bSubHTML() {
+  const ed = state.bedit && bill.subs.find(s => s.id === state.bedit);
+  if (ed) return bSubEditHTML(ed);
+  const list = subsSorted().reverse();
+  return `<div class="card"><div class="kv" style="margin:0"><b>협력사 기성 회차</b><button class="btn sm" id="bs-new">＋ 새 회차</button></div>
+    <small class="hint">협력사가 신청한 수량을 그대로 넣어요. 시공 누계보다 많이 신청하면 확정이 막혀요.</small></div>
+  ${list.map(s => { const n = Object.values(s.lines || {}).filter(v => bN(v)).length, mi = subInMain(s.id);
+    return `<div class="card item" data-bsopen="${s.id}"><div class="t">${s.no}회차 · ${fmtDate(s.date)} <small class="hint">${esc(s.date)}</small></div>
+      <div class="m">${n}개 공종 신청${s.docNo ? ` · 📄 ${esc(s.docNo)}` : ''}${s.memo ? ' · ' + esc(s.memo) : ''}</div>
+      <div style="margin-top:6px">${s.locked ? '<span class="tag ok">확정</span>' : '<span class="tag">작성 중</span>'}${mi ? `<span class="tag">도급 ${mi.no}회차${mi.kind === 'final' ? '(개산급)' : ''} 포함</span>` : s.locked ? '<span class="tag star">도급 대기</span>' : ''}${s.docFile ? '<span class="tag">📎 서명 문서</span>' : s.locked ? '<span class="tag bad">서명 문서 없음</span>' : ''}</div></div>`; }).join('') || '<div class="card hint">아직 회차가 없어요. 「＋ 새 회차」로 시작하세요.</div>'}`;
+}
+function bSubEditHTML(s) {
+  const L = s.locked, rows = cache.trades.map(t => {
+    const sc = setCum(t.id, s.date), prev = subCum(t.id, s.no, false), v = bN((s.lines || {})[t.id]), after = r6(prev + v), bad = after > sc + 1e-6;
+    if (L && !v) return '';
+    return `<tr data-tid="${t.id}"><td class="l">${esc(t.name)}<br><small class="hint">${esc(t.code || '')} · ${esc(t.unit || '')}</small></td><td>${bF(sc)}</td><td>${bF(prev)}</td>
+      <td>${L ? `<b>${bF(v)}</b>` : `<input class="bin" data-bsl="${t.id}" type="number" inputmode="decimal" value="${v || ''}" placeholder="0">`}</td>
+      <td class="aft">${bF(after)}</td><td class="chk">${bad ? '<span class="bad">🔴 시공 초과</span>' : v ? '✔' : ''}</td></tr>`;
+  }).join('');
+  return `<div class="card"><div class="kv" style="margin:0"><b>협력사 ${s.no}회차</b><button class="btn ghost sm" id="bs-back">← 목록</button></div>
+    <div class="row" style="margin-top:6px"><div><label style="margin-top:0">기준일</label><input id="bs-date" type="date" value="${s.date}" ${L ? 'disabled' : ''}></div><div><label style="margin-top:0">메모</label><input id="bs-memo" type="text" value="${esc(s.memo || '')}" ${L ? 'disabled' : ''}></div></div>
+    <div class="row"><div><label>감리 서명 공문 번호</label><input id="bs-docno" type="text" value="${esc(s.docNo || '')}" placeholder="예: 감리-2026-123"></div><div><label>발행일</label><input id="bs-docdate" type="date" value="${s.docDate || ''}"></div></div>
+    <div class="btns" style="margin-top:8px"><label class="btn ghost sm">📎 서명 문서 ${s.docFile ? '교체' : '첨부'}<input id="bs-docfile" type="file" accept="application/pdf,image/*" style="display:none"></label>${s.docFile ? `<button class="btn ghost sm" id="bs-docopen">📄 ${esc(s.docFile.name)}</button>` : ''}</div></div>
+  <div class="card"><div class="kv" style="margin:0"><b>공종별 신청 수량</b>${L ? '' : '<button class="btn ghost sm" id="bs-fill">시공 누계까지 채우기</button>'}</div>
+    <small class="hint">시공 누계 = ${fmtDate(s.date)}까지 작업일보 설치 누계 · 신청 후 누계가 시공 누계를 넘으면 🔴</small>
+    <div class="bwrap"><table class="btab"><thead><tr><th class="l">공종</th><th>시공 누계</th><th>기신청 누계</th><th>이번 신청</th><th>신청 후 누계</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
+  <div class="btns">${L ? (subInMain(s.id) ? '<small class="hint">도급 회차에 포함되어 확정을 취소할 수 없어요.</small>' : '<button class="btn ghost" id="bs-unlock">확정 취소</button>') : '<button class="btn" id="bs-lock">✔ 회차 확정</button><button class="btn danger" id="bs-del">🗑 삭제</button>'}</div>`;
+}
+/* 도급 회차 */
+function bMainHTML() {
+  const ed = state.bedit && bill.mains.find(m => m.id === state.bedit);
+  if (ed) return bMainEditHTML(ed);
+  const wait = subsSorted().filter(s => s.locked && !subInMain(s.id)), done = bill.mains.some(m => m.kind === 'final' && m.locked);
+  return `<div class="card"><b>도급 기성 회차</b> <small class="hint">확정된 협력사 회차를 묶어서 원계약 → 추가계약 순서로 나눠요</small>
+    <div class="m" style="margin:6px 0">도급 대기 중인 협력사 회차: <b>${wait.length ? wait.map(s => s.no + '회').join(', ') : '없음'}</b></div>
+    <div class="btns">${done ? '<span class="tag ok">개산급 확정 완료</span>' : `<button class="btn" id="bm-new" ${wait.length ? '' : 'disabled'}>＋ 도급 회차 만들기</button><button class="btn ghost" id="bm-final">🏁 개산급(최종) 회차 만들기</button>`}</div></div>
+  ${mainsSorted().reverse().map(m => { const rs = mainCalc(m), e = rs.filter(r => r.errs.length).length;
+    return `<div class="card item" data-bmopen="${m.id}"><div class="t">도급 ${m.no}회차${m.kind === 'final' ? ' · 🏁 개산급' : ''} · ${fmtDate(m.date)}</div>
+      <div class="m">협력사 ${(m.subIds || []).map(id => (bill.subs.find(s => s.id === id) || {}).no + '회').join(', ') || '-'} 포함 · ${rs.length}개 공종</div>
+      <div style="margin-top:6px">${m.locked ? '<span class="tag ok">확정</span>' : '<span class="tag">작성 중</span>'}${e ? `<span class="tag bad">🔴 확인 ${e}건</span>` : ''}</div></div>`; }).join('') || '<div class="card hint">아직 도급 회차가 없어요.</div>'}`;
+}
+function bMainEditHTML(m) {
+  const rs = mainCalc(m), C = bill.contracts, L = m.locked, errN = rs.filter(r => r.errs.length).length;
+  const tot = k => r6(rs.reduce((a, r) => a + r[k], 0));
+  return `<div class="card"><div class="kv" style="margin:0"><b>도급 ${m.no}회차${m.kind === 'final' ? ' · 🏁 개산급(최종)' : ''}</b><button class="btn ghost sm" id="bs-back">← 목록</button></div>
+    <div class="row" style="margin-top:6px"><div><label style="margin-top:0">기준일</label><input id="bm-date" type="date" value="${m.date}" ${L ? 'disabled' : ''}></div><div><label style="margin-top:0">메모</label><input id="bm-memo" type="text" value="${esc(m.memo || '')}" ${L ? 'disabled' : ''}></div></div>
+    <div class="m" style="margin-top:6px">포함한 협력사 회차: <b>${(m.subIds || []).map(id => (bill.subs.find(s => s.id === id) || {}).no + '회').join(', ') || '없음'}</b> · 이번 협력사 증가 합계 <b>${fmtN(tot('dC'))}</b></div>
+    ${m.kind === 'final' ? '<div class="hint" style="margin-top:6px">개산급: 추가계약 감(−) 물량을 상계해서 <b>계약마다 100%</b>가 되도록 계산해요.</div>' : ''}
+    ${errN ? `<div class="banner" style="margin-top:8px">🔴 확인이 필요한 공종 ${errN}건 — 확정 전에 고쳐 주세요</div>` : ''}</div>
+  <div class="card"><b>공종별 배분</b> <small class="hint">${L ? '확정된 회차예요' : '숫자를 고치면 직접 조정(사유 필수)으로 바뀌어요'}</small>
+    <div class="bwrap"><table class="btab"><thead><tr><th class="l">공종</th><th>협력사 이번</th>${C.map(c => `<th>${esc(c.name)}<br><small>이번</small></th>`).join('')}${C.map(c => `<th>${esc(c.name)}<br><small>누계 / 계약</small></th>`).join('')}<th>상계 대기</th><th class="l">확인</th></tr></thead><tbody>
+    ${rs.map(r => `<tr data-tid="${r.t.id}" class="${r.errs.length ? 'err' : ''}"><td class="l">${esc(r.t.name)}<br><small class="hint">${esc(r.t.unit || '')}</small></td><td><b>${bF(r.dC)}</b></td>
+      ${C.map(c => `<td>${L ? bF(r.now[c.id]) : `<input class="bin" data-bma="${r.t.id}:${c.id}" type="number" inputmode="decimal" value="${r.now[c.id]}" style="${r.man ? 'border-color:var(--warn)' : ''}">`}</td>`).join('')}
+      ${C.map(c => `<td>${bF(r.cum[c.id])} <small class="hint">/ ${bF(r.q[c.id])}</small></td>`).join('')}
+      <td>${r.pend ? `<span style="color:var(--warn)">${bF(r.pend)}</span>` : '-'}</td>
+      <td class="l">${r.errs.map(e => `<div class="bad">🔴 ${esc(e)}</div>`).join('')}${r.man ? `<div>✏️ 직접 조정${L ? '' : ` <button class="btn ghost sm" data-bmauto="${r.t.id}">자동으로</button>`}<br>${L ? `<small>${esc(r.man.memo || '')}</small>` : `<input data-bmmemo="${r.t.id}" type="text" placeholder="조정 사유 (필수)" value="${esc(r.man.memo || '')}">`}</div>` : ''}${!r.errs.length && !r.man ? '✔' : ''}</td></tr>`).join('') || `<tr><td class="l hint" colspan="${3 + C.length * 2}">포함된 협력사 신청이 없어요</td></tr>`}
+    </tbody></table></div></div>
+  <div class="btns">${L ? (mainsSorted().slice(-1)[0].id === m.id ? '<button class="btn ghost" id="bm-unlock">확정 취소</button>' : '<small class="hint">뒤 회차가 있어서 확정을 취소할 수 없어요.</small>') : '<button class="btn" id="bm-lock">✔ 도급 회차 확정</button><button class="btn danger" id="bm-del">🗑 삭제</button>'}<button class="btn ghost" id="bm-csv">📤 이 회차 CSV</button></div>`;
+}
+/* 계약 수량 */
+function bCtrHTML() {
+  const C = bill.contracts, used = c => bill.mains.some(m => m.locked && Object.values(m.alloc || {}).some(a => bN(a[c.id])));
+  return `<div class="card"><b>계약 차수</b> <small class="hint">배분 순서 = 왼쪽부터 (원계약 먼저). 변경계약이 생기면 오른쪽에 추가하세요.</small>
+    <div style="margin-top:8px">${C.map((c, i) => `<span class="tag">${i + 1}. ${esc(c.name)}${c.from ? ` · 도급 ${c.from}회부터` : ''}${i > 1 && !used(c) ? ` <a href="#" data-bcdel="${c.id}">✕</a>` : ''}</span>`).join('')}</div>
+    <div class="row" style="margin-top:8px"><input id="bc-name" type="text" placeholder="새 계약 이름 (예: 1차 변경계약)"><button class="btn ghost sm" id="bc-add" style="flex:none">＋ 계약 추가</button></div>
+    <div class="btns"><button class="btn ghost sm" id="bc-csv">📤 CSV 내보내기</button><label class="btn ghost sm">📥 CSV 불러오기<input id="bc-imp" type="file" accept=".csv,text/csv" style="display:none"></label></div>
+    <small class="hint">CSV 열: 상세ID, 공종명, 단위, ${C.map(c => esc(c.name)).join(', ')} · 감 물량은 −로. 각 계약 합계가 공정률 계약수량과 같아야 해요.</small></div>
+  <div class="card"><div class="bwrap"><table class="btab"><thead><tr><th class="l">공종</th><th>공정률<br>계약수량</th>${C.map(c => `<th>${esc(c.name)}</th>`).join('')}<th>합계 확인</th></tr></thead><tbody>
+    ${cache.trades.map(t => { const q = cq(t.id), s = cqSum(t.id), ok = Math.abs(s - bN(t.qty)) < 1e-6;
+      return `<tr data-tid="${t.id}"><td class="l">${esc(t.name)}<br><small class="hint">${esc(t.code || '')} · ${esc(t.unit || '')}</small></td><td>${bF(t.qty)}</td>${C.map(c => `<td><input class="bin" data-bcq="${t.id}:${c.id}" type="number" inputmode="decimal" value="${q[c.id]}"></td>`).join('')}<td class="chk">${ok ? '✔' : `<span class="bad">🔴 ${fmtN(s)}</span>`}</td></tr>`; }).join('')}
+  </tbody></table></div></div>`;
+}
+/* 대조표 · 이력 · 상계 장부 */
+function bLed() {
+  const C = bill.contracts, d = today(), ms = mainsSorted().filter(m => m.locked), last = ms.slice(-1)[0];
+  return cache.trades.map(t => {
+    const q = cq(t.id), sc = setCum(t.id, d), sub = subCum(t.id, 1e9, true), cum = {}; C.forEach(c => cum[c.id] = 0);
+    for (const m of ms) { const a = (m.alloc || {})[t.id] || {}; C.forEach(c => cum[c.id] = r6(cum[c.id] + bN(a[c.id]))); }
+    const main = r6(Object.values(cum).reduce((a, b) => a + b, 0)), neg = C.filter(c => q[c.id] < 0), pend = r6(neg.reduce((a, c) => a + q[c.id] - cum[c.id], 0));
+    return { t, q, sc, sub, cum, main, wait: r6(sub - main), pend, unclaimed: r6(sc - sub) };
+  });
+}
+function bLedHTML() {
+  const C = bill.contracts, rows = bLed(), ms = mainsSorted();
+  const offs = []; for (const m of ms) if (m.locked && m.snap) for (const [tid, p] of Object.entries(m.snap)) if (p.neg) offs.push({ m, tid, ...p });
+  return `<div class="card"><div class="kv" style="margin:0"><b>대조표 (오늘 기준)</b><button class="btn ghost sm" id="bl-csv">📤 대조표 CSV</button></div>
+    <small class="hint">시공 누계 → 협력사 신청 누계 → 도급 누계(계약별) 흐름과 남은 수량을 한눈에</small>
+    <div class="bwrap"><table class="btab"><thead><tr><th class="l">공종</th>${C.map(c => `<th>${esc(c.name)}<br><small>계약</small></th>`).join('')}<th>시공 누계</th><th>협력사 신청</th><th>미신청</th>${C.map(c => `<th>${esc(c.name)}<br><small>도급 누계</small></th>`).join('')}<th>도급 대기</th><th>상계 대기</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td class="l">${esc(r.t.name)}<br><small class="hint">${esc(r.t.unit || '')}</small></td>${C.map(c => `<td>${bF(r.q[c.id])}</td>`).join('')}<td>${bF(r.sc)}</td><td>${bF(r.sub)}${r.sub > r.sc + 1e-6 ? ' <span class="bad">🔴</span>' : ''}</td><td>${bF(r.unclaimed)}</td>${C.map(c => `<td>${bF(r.cum[c.id])}</td>`).join('')}<td>${bF(r.wait)}</td><td>${r.pend ? `<span style="color:var(--warn)">${bF(r.pend)}</span>` : '-'}</td></tr>`).join('')}
+    </tbody></table></div></div>
+  <div class="card"><b>상계 장부</b> <small class="hint">도급 회차를 확정할 때마다 감(−) 물량의 상계 대기를 기록해요</small>
+    <div class="bwrap"><table class="btab"><thead><tr><th class="l">도급 회차</th><th class="l">공종</th><th>감 물량</th><th>상계 대기 누계</th><th class="l">처리</th></tr></thead><tbody>
+    ${offs.map(o => `<tr><td class="l">${o.m.no}회${o.m.kind === 'final' ? ' 🏁' : ''} · ${esc(o.m.date)}</td><td class="l">${esc(tradeName(o.tid))}</td><td>${bF(o.neg)}</td><td>${bF(o.pend)}</td><td class="l">${o.done ? '✅ 상계 완료' : '대기'}</td></tr>`).join('') || '<tr><td class="l hint" colspan="5">아직 기록이 없어요</td></tr>'}
+    </tbody></table></div></div>
+  <div class="card"><b>회차 이력</b>
+    ${[...bill.subs.map(s => ({ d: s.date, t: `협력사 ${s.no}회 · ${Object.values(s.lines || {}).filter(v => bN(v)).length}개 공종${s.docNo ? ' · ' + s.docNo : ''}`, k: s.locked ? '확정' : '작성 중' })), ...bill.mains.map(m => ({ d: m.date, t: `도급 ${m.no}회${m.kind === 'final' ? ' (개산급)' : ''} · 협력사 ${(m.subIds || []).length}개 회차 포함`, k: m.locked ? '확정' : '작성 중' }))].sort((a, b) => a.d < b.d ? 1 : -1).map(h => `<div class="kv" style="margin:6px 0"><span>${fmtDate(h.d)} ${esc(h.t)}</span><span class="tag">${h.k}</span></div>`).join('') || '<div class="hint">없음</div>'}</div>`;
+}
+/* ---------- 동작 ---------- */
+function bRowSub(tr, s) {
+  const tid = tr.dataset.tid, sc = setCum(tid, s.date), prev = subCum(tid, s.no, false), v = bN((s.lines || {})[tid]), after = r6(prev + v);
+  tr.querySelector('.aft').textContent = bF(after); tr.querySelector('.chk').innerHTML = after > sc + 1e-6 ? '<span class="bad">🔴 시공 초과</span>' : v ? '✔' : '';
+}
+function bindBill() {
+  if (!bill) return;
+  const on3 = (id, fn, ev = 'click') => { const e = $('#' + id); if (e) e['on' + ev] = fn; };
+  document.querySelectorAll('[data-bs]').forEach(b => b.onclick = () => { state.bs = b.dataset.bs; state.bedit = null; render(); window.scrollTo(0, 0); });
+  on3('bs-back', () => { state.bedit = null; render(); });
+  // 협력사
+  on3('bs-new', async () => { const no = (Math.max(0, ...bill.subs.map(s => s.no)) || 0) + 1, s = { id: uid(), no, date: today(), lines: {}, locked: false, createdAt: Date.now() }; bill.subs.push(s); await billSaveNow(); state.bedit = s.id; render(); });
+  document.querySelectorAll('[data-bsopen]').forEach(b => b.onclick = () => { state.bedit = b.dataset.bsopen; render(); window.scrollTo(0, 0); });
+  const s = state.bs === 'sub' && state.bedit && bill.subs.find(x => x.id === state.bedit);
+  if (s) {
+    on3('bs-date', e => { s.date = e.target.value || s.date; billSaveSoon(); render(); }, 'change');
+    on3('bs-memo', e => { s.memo = e.target.value; billSaveSoon(); }, 'input');
+    on3('bs-docno', e => { s.docNo = e.target.value; billSaveSoon(); }, 'input');
+    on3('bs-docdate', e => { s.docDate = e.target.value; billSaveSoon(); }, 'change');
+    on3('bs-docfile', async e => { const f = e.target.files[0]; if (!f) return; await dbPut('meta', { k: 'bdoc-' + s.id, blob: f, name: f.name }); s.docFile = { name: f.name }; await billSaveNow(); toast('서명 문서를 첨부했어요'); render(); }, 'change');
+    on3('bs-docopen', async () => { const m = await dbGet('meta', 'bdoc-' + s.id); if (m && m.blob) dl(m.name || 'document', m.blob); });
+    document.querySelectorAll('[data-bsl]').forEach(i => i.oninput = () => { s.lines = s.lines || {}; s.lines[i.dataset.bsl] = i.value; billSaveSoon(); bRowSub(i.closest('tr'), s); });
+    on3('bs-fill', () => { for (const t of cache.trades) { const r = r6(setCum(t.id, s.date) - subCum(t.id, s.no, false)); if (r > 0) s.lines[t.id] = r; } billSaveSoon(); render(); toast('시공 누계까지 채웠어요 (협력사가 전부 신청한 경우)'); });
+    on3('bs-lock', async () => {
+      const bad = cache.trades.filter(t => subCum(t.id, s.no, false) + bN((s.lines || {})[t.id]) > setCum(t.id, s.date) + 1e-6);
+      if (bad.length) return toast(`🔴 시공 누계보다 많이 신청한 공종 ${bad.length}개 — 확정할 수 없어요`);
+      if (!Object.values(s.lines || {}).some(v => bN(v))) return toast('신청 수량이 없어요');
+      if (bill.subs.some(x => x.no < s.no && !x.locked)) return toast('앞 회차를 먼저 확정해 주세요');
+      if (!s.docFile && !confirm('감리 서명 문서가 아직 없어요. 그래도 확정할까요?')) return;
+      s.locked = true; await billSaveNow(); toast(`협력사 ${s.no}회차 확정`); render();
+    });
+    on3('bs-unlock', async () => { if (bill.subs.some(x => x.no > s.no && x.locked)) return toast('뒤 회차를 먼저 확정 취소해 주세요'); s.locked = false; await billSaveNow(); render(); });
+    on3('bs-del', async () => { if (!confirm(`협력사 ${s.no}회차를 삭제할까요?`)) return; bill.subs = bill.subs.filter(x => x.id !== s.id); try { await dbDel('meta', 'bdoc-' + s.id); } catch (e) { } await billSaveNow(); state.bedit = null; render(); });
+  }
+  // 도급
+  const newMain = async kind => {
+    if (bill.mains.some(m => !m.locked)) return toast('작성 중인 도급 회차를 먼저 확정하거나 삭제해 주세요');
+    const wait = subsSorted().filter(x => x.locked && !subInMain(x.id));
+    if (kind === 'final' && bill.subs.some(x => !x.locked)) return toast('작성 중인 협력사 회차가 있어요. 먼저 확정해 주세요');
+    if (kind !== 'final' && !wait.length) return toast('도급에 넣을 확정된 협력사 회차가 없어요');
+    if (kind === 'final' && !confirm('개산급(최종) 회차를 만들까요? 감 물량을 상계해서 계약마다 100%로 맞춰요.')) return;
+    const no = (Math.max(0, ...bill.mains.map(m => m.no)) || 0) + 1, m = { id: uid(), no, kind: kind || 'normal', date: today(), subIds: wait.map(x => x.id), manual: {}, locked: false };
+    bill.mains.push(m); await billSaveNow(); state.bedit = m.id; render();
+  };
+  on3('bm-new', () => newMain('normal')); on3('bm-final', () => newMain('final'));
+  document.querySelectorAll('[data-bmopen]').forEach(b => b.onclick = () => { state.bedit = b.dataset.bmopen; render(); window.scrollTo(0, 0); });
+  const m = state.bs === 'main' && state.bedit && bill.mains.find(x => x.id === state.bedit);
+  if (m) {
+    on3('bm-date', e => { m.date = e.target.value || m.date; billSaveSoon(); }, 'change');
+    on3('bm-memo', e => { m.memo = e.target.value; billSaveSoon(); }, 'input');
+    document.querySelectorAll('[data-bma]').forEach(i => i.onchange = () => {
+      const [tid, cid] = i.dataset.bma.split(':'), r = mainCalc(m).find(x => x.t.id === tid); if (!r) return;
+      const v = Object.assign({}, r.now); v[cid] = bN(i.value); m.manual = m.manual || {}; m.manual[tid] = { v, memo: (m.manual[tid] || {}).memo || '' }; billSaveSoon(); render();
+    });
+    document.querySelectorAll('[data-bmmemo]').forEach(i => i.oninput = () => { const x = m.manual[i.dataset.bmmemo]; if (x) { x.memo = i.value; billSaveSoon(); } });
+    document.querySelectorAll('[data-bmauto]').forEach(b => b.onclick = () => { delete m.manual[b.dataset.bmauto]; billSaveSoon(); render(); });
+    on3('bm-lock', async () => {
+      const rs = mainCalc(m), e = rs.filter(r => r.errs.length), nm = rs.filter(r => r.man && !(r.man.memo || '').trim());
+      if (e.length) return toast(`🔴 확인이 필요한 공종 ${e.length}건 — 고친 뒤 확정하세요`);
+      if (nm.length) return toast('직접 조정한 공종에 사유를 적어 주세요');
+      m.alloc = {}; m.snap = {};
+      for (const r of rs) { m.alloc[r.t.id] = Object.assign({}, r.now); const neg = r6(bill.contracts.reduce((a, c) => a + Math.min(0, r.q[c.id]), 0)); m.snap[r.t.id] = { C: r.C, neg, pend: r.pend, done: !!neg && Math.abs(r.pend) < 1e-6 }; }
+      // 감 물량이 있는데 이번 회차에 협력사 신청이 없던 공종도 상계 장부에 남김
+      for (const t of cache.trades) if (!m.snap[t.id]) { const q = cq(t.id), neg = r6(bill.contracts.reduce((a, c) => a + Math.min(0, q[c.id]), 0)); if (neg) m.snap[t.id] = { C: 0, neg, pend: neg, done: false }; }
+      m.locked = true; await billSaveNow(); toast(`도급 ${m.no}회차 확정`); render();
+    });
+    on3('bm-unlock', async () => { if (!confirm('확정을 취소할까요?')) return; m.locked = false; await billSaveNow(); render(); });
+    on3('bm-del', async () => { if (!confirm(`도급 ${m.no}회차를 삭제할까요? 포함된 협력사 회차는 다시 「도급 대기」가 돼요.`)) return; bill.mains = bill.mains.filter(x => x.id !== m.id); await billSaveNow(); state.bedit = null; render(); });
+    on3('bm-csv', () => { const C = bill.contracts, rs = mainCalc(m); dl(`도급${m.no}회차${m.kind === 'final' ? '_개산급' : ''}_${m.date}.csv`, csvBlob([['상세ID', '공종명', '단위', '협력사 이번', ...C.map(c => c.name + ' 이번'), ...C.map(c => c.name + ' 누계'), ...C.map(c => c.name + ' 계약'), '상계 대기', '조정 사유'], ...rs.map(r => [r.t.code || '', r.t.name, r.t.unit || '', r.dC, ...C.map(c => r.now[c.id]), ...C.map(c => r.cum[c.id]), ...C.map(c => r.q[c.id]), r.pend, r.man ? r.man.memo || '' : ''])])); });
+  }
+  // 계약 수량
+  document.querySelectorAll('[data-bcq]').forEach(i => i.oninput = () => {
+    const [tid, cid] = i.dataset.bcq.split(':'); bill.qty[tid] = Object.assign(cq(tid), bill.qty[tid] || {}); bill.qty[tid][cid] = i.value; billSaveSoon();
+    const t = tradeById(tid), s = cqSum(tid), ok = Math.abs(s - bN(t.qty)) < 1e-6; i.closest('tr').querySelector('.chk').innerHTML = ok ? '✔' : `<span class="bad">🔴 ${fmtN(s)}</span>`;
+  });
+  on3('bc-add', async () => { const n = ($('#bc-name').value || '').trim(); if (!n) return toast('계약 이름을 넣어 주세요'); const id = 'c' + (Math.max(...bill.contracts.map(c => +c.id.slice(1))) + 1); bill.contracts.push({ id, name: n, from: (Math.max(0, ...bill.mains.map(m => m.no)) || 0) + 1 }); await billSaveNow(); toast('계약을 추가했어요. 공종별 수량을 넣어 주세요'); render(); });
+  document.querySelectorAll('[data-bcdel]').forEach(a => a.onclick = async e => { e.preventDefault(); if (!confirm('이 계약 열을 지울까요?')) return; const id = a.dataset.bcdel; bill.contracts = bill.contracts.filter(c => c.id !== id); for (const q of Object.values(bill.qty)) delete q[id]; await billSaveNow(); render(); });
+  on3('bc-csv', () => { const C = bill.contracts; dl(`계약수량_${today()}.csv`, csvBlob([['상세ID', '공종명', '단위', ...C.map(c => c.name)], ...cache.trades.map(t => { const q = cq(t.id); return [t.code || '', t.name, t.unit || '', ...C.map(c => q[c.id])]; })])); });
+  on3('bc-imp', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const rows = parseCSV(await f.text()), h = rows[0].map(x => String(x).trim()), C = bill.contracts;
+      const ci = C.map(c => h.indexOf(c.name)); if (ci.every(x => x < 0)) throw new Error('계약 이름 열을 찾을 수 없어요 (' + C.map(c => c.name).join(', ') + ')');
+      let n = 0, miss = 0;
+      for (const r of rows.slice(1)) { const code = String(r[0] || '').trim(), name = String(r[1] || '').trim(); if (!code && !name) continue; const t = cache.trades.find(x => code && x.code === code) || cache.trades.find(x => x.name === name); if (!t) { miss++; continue; } bill.qty[t.id] = bill.qty[t.id] || {}; C.forEach((c, k) => { if (ci[k] >= 0) bill.qty[t.id][c.id] = r[ci[k]]; }); n++; }
+      await billSaveNow(); toast(`계약 수량 ${n}개 공종 불러옴${miss ? ` · 못 찾은 공종 ${miss}개` : ''}`); render();
+    } catch (err) { toast('불러오기 실패: ' + err.message); }
+  }, 'change');
+  on3('bl-csv', () => { const C = bill.contracts; dl(`기성대조표_${today()}.csv`, csvBlob([['상세ID', '공종명', '단위', ...C.map(c => c.name + ' 계약'), '시공 누계', '협력사 신청 누계', '미신청', ...C.map(c => c.name + ' 도급 누계'), '도급 대기', '상계 대기'], ...bLed().map(r => [r.t.code || '', r.t.name, r.t.unit || '', ...C.map(c => r.q[c.id]), r.sc, r.sub, r.unclaimed, ...C.map(c => r.cum[c.id]), r.wait, r.pend])])); });
+}
+
 /* 도면 실적 입력 → 그날 작업일보 합계 */
 const r6 = n => Math.round(n * 1e6) / 1e6;
 const logOfDate = d => cache.logs.find(l => l.date === d);
@@ -3149,7 +3407,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '2.9.3 (2026-12-04)';
+const APP_VER = '3.0 (2026-12-05)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -3188,6 +3446,7 @@ function pageHTML() {
   else if (state.tab === 'man') html += hbHTML();
   else if (state.tab === 'log') { if (state.sub === 'input' && !form) { startLog(); return null; } html += logTabHTML(); }
   else if (state.tab === 'prog') html += progHTML();
+  else if (state.tab === 'bill') html += billHTML();
   else if (state.tab === 'ref') html += tradesHTML();
   else if (state.tab === 'journal') { if (!jform) newJournal(); html += journalHTML(); }
   else html += dataHTML();
@@ -3249,6 +3508,7 @@ function bind() {
       document.querySelectorAll('[data-ldel]').forEach(b => b.onclick = e => { e.stopPropagation(); deleteLogById(b.dataset.ldel); });
     }
   }
+  if (state.tab === 'bill') bindBill();
   if (state.tab === 'prog') { on('p-goto', () => { state.tab = 'ref'; state.mtab = 'trades'; render(); }); on('p-q', e => { state.pq = e.target.value; liveUpdate(); }, 'input'); on('p-sort', e => { state.psort = e.target.value; const y = window.scrollY; render(); window.scrollTo(0, y); }, 'change'); document.querySelectorAll('.tcard[data-tid]').forEach(c => { c.onclick = () => tradeHistory(c.dataset.tid); c.onkeydown = e => { if (e.key === 'Enter') tradeHistory(c.dataset.tid); }; }); }
   if (state.tab === 'ref') {
     document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { state.mtab = b.dataset.mt; mform = null; render(); });
@@ -3295,6 +3555,7 @@ function resetTab(tab, newLog) {
   if (tab === 'journal') { Object.assign(state, { ll: 'write', jq: '', calD: '', calM: '', revM: '' }); sform = null; spform = null; tplDraft = null; }
   if (tab === 'ref') { state.mtab = 'trades'; mform = null; }
   if (tab === 'data') state.dsec = '';
+  if (tab === 'bill') Object.assign(state, { bs: 'sub', bedit: null });
 }
 const go = async tab => {
   if (!(await leaveLogOK())) return;
@@ -3322,7 +3583,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     const hc = await dbGet('meta', 'hbChecked'); hbChecked = hc ? hc.v : 0;
     for (const h of cache.hbs) if (!h.no && h.fname) { const inf = parseHbName(h.fname); if (inf.no && !cache.hbs.some(x => x.no === inf.no)) { Object.assign(h, { no: inf.no, title: inf.title, rev: inf.rev, date: inf.date }); await dbPut('hbs', h); } }
     const gm = await dbGet('meta', 'gdrive'); gdrive = Object.assign({ url: '', key: '', auto: true }, gm ? gm.v : {}); if (!gdrive.key) { gdrive.key = gdKeyNew(); await gdSave(); }
-    await loadCharImgs(); await rptLoadInfo();
+    await loadCharImgs(); await rptLoadInfo(); await billLoad();
     try { for (const m of await dbAll('meta')) if (m.k === 'draft' || m.k.startsWith('draft-')) await dbDel('meta', m.k); } catch (e) { }
     const tp = await dbGet('meta', 'starTpl'); if (tp && Array.isArray(tp.v) && tp.v.length) starTpl = tp.v;
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
