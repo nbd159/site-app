@@ -397,6 +397,29 @@ const dbAll = async s => (await req(store(s).getAll())).map(unpackBlobs);
 const dbGet = async (s, k) => unpackBlobs(await req(store(s).get(k)));
 const dbPut = async (s, v) => { const pv = await packBlobs(v); return req(store(s, 'readwrite').put(pv)); };
 const dbDel = (s, k) => req(store(s, 'readwrite').delete(k));
+/* 큰 파일(30MB 넘음): 4MB 조각으로 나눠 저장 → 열 때 필요한 조각만 읽어서 메모리를 아껴요 */
+const FCH = 4 * 1048576, FBIG = 30 * 1048576;
+async function delFile(id) {
+  const m = await req(store('files').get(id));
+  if (m && m.chunked) for (let i = 0; i < (m.n || 0); i++) await req(store('files', 'readwrite').delete(id + '#' + i));
+  return req(store('files', 'readwrite').delete(id));
+}
+async function putFile(rec) {
+  const b = rec.blob; await delFile(rec.id).catch(() => { });
+  if (b && b.size > FBIG) {
+    const n = Math.ceil(b.size / FCH);
+    for (let i = 0; i < n; i++) { const buf = await b.slice(i * FCH, Math.min(b.size, (i + 1) * FCH)).arrayBuffer(); await req(store('files', 'readwrite').put({ id: rec.id + '#' + i, part: true, pbuf: buf })); }
+    const m = Object.assign({}, rec); delete m.blob; Object.assign(m, { chunked: true, n, chunk: FCH, size: b.size });
+    return req(store('files', 'readwrite').put(m));
+  }
+  return dbPut('files', rec);
+}
+function fileSrc(f) {
+  if (!f || !f.chunked) return f && f.blob;
+  const cache = new Map(), get = async i => { if (cache.has(i)) return cache.get(i); const r = await req(store('files').get(f.id + '#' + i)); if (!r) throw new Error('파일 조각이 없어요'); const u = new Uint8Array(r.pbuf); cache.set(i, u); if (cache.size > 8) cache.delete(cache.keys().next().value); return u; };
+  return { chunked: true, size: f.size, type: f.type, name: f.name,
+    read: async (b, e) => { e = Math.min(e, f.size); const out = new Uint8Array(Math.max(0, e - b)); let pos = b; while (pos < e) { const i = Math.floor(pos / f.chunk), off = pos - i * f.chunk, u = await get(i), take = Math.min(u.length - off, e - pos); out.set(u.subarray(off, off + take), pos - b); pos += take; } return out; } };
+}
 
 const cache = { logs: [], journals: [], trades: [], drawings: [], manuals: [], stars: [], specs: [], hbs: [] };
 let hbChecked = 0;
@@ -1217,7 +1240,7 @@ async function buildBackup(kind = 'all', incFiles = false) {
     data.charImgs = []; for (const m of await dbAll('meta')) if (m.k.startsWith('img-') && m.blob) data.charImgs.push({ k: m.k, data: await blobToDataURL(m.blob) });
     if (bill) data.bill = bill;
     { const t = await dbGet('meta', 'rptTpl'); data.rpt = { info: rptInfo, tpl: t && t.blob ? { name: t.name, at: t.at, data: await blobToDataURL(t.blob) } : null }; }
-    if (incFiles) { data.files = []; for (const f of await dbAll('files')) data.files.push({ id: f.id, name: f.name, type: f.type, size: f.size, data: await blobToDataURL(f.blob) }); }
+    if (incFiles) { data.files = []; for (const k of await req(store('files').getAllKeys())) { if (String(k).includes('#')) continue; const f = await dbGet('files', k); if (!f || f.chunked) continue; data.files.push({ id: f.id, name: f.name, type: f.type, size: f.size, data: await blobToDataURL(f.blob) }); } }
   }
   if (kind !== 'work') {
     PERSONAL_KEYS.forEach(k => data[k] = cache[k]);
@@ -1396,7 +1419,7 @@ async function importJSON(file) {
     if ((d.charImgs || []).length) await loadCharImgs();
     if (d.bill) { bill = d.bill; await dbPut('meta', { k: 'bill', v: bill }); }
     if (d.rpt) { if (d.rpt.info) { await dbPut('meta', { k: 'rptInfo', v: d.rpt.info }); rptInfo = Object.assign({ proj: '', author: '' }, d.rpt.info); } if (d.rpt.tpl) await dbPut('meta', { k: 'rptTpl', name: d.rpt.tpl.name, at: d.rpt.tpl.at, blob: await (await fetch(d.rpt.tpl.data)).blob() }); }
-    for (const f of d.files || []) await dbPut('files', { id: f.id, name: f.name, type: f.type, size: f.size, blob: await (await fetch(f.data)).blob() });
+    for (const f of d.files || []) await putFile({ id: f.id, name: f.name, type: f.type, size: f.size, blob: await (await fetch(f.data)).blob() });
     for (const m of d.meta || []) { await dbPut('meta', m); if (m.k === 'starTpl') starTpl = m.v; }
     await reload(); toast('복원했어요 ✔'); render();
   } catch (e) { toast('복원 실패: ' + e.message); }
@@ -1814,9 +1837,20 @@ async function getPdfLib() {
   pdfLib.GlobalWorkerOptions.workerSrc = new URL('./pdfjs/pdf.worker.min.mjs', location.href).href;
   return pdfLib;
 }
+/* 큰 PDF(30MB 넘음)는 통째로 메모리에 올리지 않고, 필요한 부분만 아이패드 저장공간에서 조금씩 읽어요 */
+const PDF_BIG = 30 * 1048576;
 async function pdfOpen(blob) {
   const lib = await getPdfLib(), base = new URL('./pdfjs/', location.href).href;
-  const task = lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), cMapUrl: base + 'cmaps/', cMapPacked: true, standardFontDataUrl: base + 'standard_fonts/', wasmUrl: base + 'wasm/', isEvalSupported: false, enableScripting: false });
+  const big = (blob.chunked || blob.size > PDF_BIG) && lib.PDFDataRangeTransport;
+  let src;
+  if (big) {
+    const read = blob.chunked ? blob.read : async (b, e) => new Uint8Array(await blob.slice(b, e).arrayBuffer());
+    const init = await read(0, Math.min(262144, blob.size));
+    const rt = new lib.PDFDataRangeTransport(blob.size, init);
+    rt.requestDataRange = (begin, end) => { read(begin, end).then(u => rt.onDataRange(begin, u)).catch(e => console.error('pdf range', e)); };
+    src = { range: rt, rangeChunkSize: 1048576, disableAutoFetch: true, disableStream: true, length: blob.size };
+  } else src = { data: new Uint8Array(await blob.arrayBuffer()) };
+  const task = lib.getDocument(Object.assign(src, { cMapUrl: base + 'cmaps/', cMapPacked: true, standardFontDataUrl: base + 'standard_fonts/', wasmUrl: base + 'wasm/', isEvalSupported: false, enableScripting: false }));
   const doc = await task.promise; doc._task = task; return doc;
 }
 function pdfClose(d) { try { (typeof d.destroy === 'function' ? d.destroy() : d._task.destroy()); } catch (e) { } }
@@ -1840,14 +1874,14 @@ async function makeThumb(blob, type) {
   const c = document.createElement('canvas'), W = 360;
   if (type === 'application/pdf' || isPdf(blob)) {
     const doc = await pdfOpen(blob); try { const pg = await doc.getPage(1), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: W / v0.width }); c.width = Math.round(vp.width); c.height = Math.round(vp.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: x, viewport: vp }).promise; } finally { pdfClose(doc); }
-  } else { const im = await createImageBitmap(blob); c.width = W; c.height = Math.round(im.height * W / im.width); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); }
+  } else { if (blob.chunked) return ''; const im = await createImageBitmap(blob); c.width = W; c.height = Math.round(im.height * W / im.width); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); }
   return c.toDataURL('image/jpeg', .72);
 }
 async function drawThumbs() {
   if (drawThumbs.busy) return; drawThumbs.busy = true;
   try { for (const el of [...document.querySelectorAll('.dthumb[data-need]')]) {
     const d = cache.drawings.find(x => x.id === el.dataset.need), c = d && drawCur(d); if (!c) continue;
-    try { const f = await dbGet('files', c.fileId); if (!f) continue; const url = await makeThumb(f.blob, f.type); d.thumb = url; d.thumbVid = c.vid; await dbPut('drawings', d);
+    try { const f = await dbGet('files', c.fileId); if (!f) continue; const url = await makeThumb(fileSrc(f), f.type); d.thumb = url; d.thumbVid = c.vid; await dbPut('drawings', d);
       if (document.body.contains(el)) { el.innerHTML = `<img src="${url}" alt="">`; el.removeAttribute('data-need'); } } catch (e) { el.removeAttribute('data-need'); }
   } } finally { drawThumbs.busy = false; }
 }
@@ -1887,7 +1921,7 @@ function drawFormHTML() {
 }
 async function addFileVersion(d, file, rev, date, note) {
   const fid = uid(), pages = await filePages(file);
-  await dbPut('files', { id: fid, blob: file, name: file.name, type: file.type || (isPdf(file) ? 'application/pdf' : 'image/jpeg'), size: file.size });
+  await putFile({ id: fid, blob: file, name: file.name, type: file.type || (isPdf(file) ? 'application/pdf' : 'image/jpeg'), size: file.size });
   const v = { vid: uid(), fileId: fid, rev: rev || '', date: date || today(), note: note || '', pages, fname: file.name, addedAt: Date.now() };
   d.versions = (d.versions || []).concat(v); d.cur = v.vid;
   return v;
@@ -1915,7 +1949,7 @@ async function saveDrawForm() {
 async function deleteDrawing(d) {
   if (!confirm('이 도면과 모든 개정판, 마킹을 삭제할까요? 되돌릴 수 없어요.')) return;
   const fids = (d.versions || []).map(v => v.fileId);
-  for (const f of fids) await dbDel('files', f);
+  for (const f of fids) await delFile(f);
   for (const a of await dbAll('annots')) if (fids.includes(a.fileId)) await dbDel('annots', a.k);
   await dbDel('drawings', d.id); await reload(); dform = null; render(); toast('삭제했어요');
 }
@@ -1933,7 +1967,8 @@ async function openViewer(id, vid, startPage) {
   const f = await dbGet('files', v.fileId);
   if (!f) return vMsg('원본 파일이 이 기기에 없어요 (백업에서 복원한 경우). 같은 파일을 다시 불러오면 마킹이 그대로 연결돼요.', true);
   try {
-    if (isPdf(f)) { dv.doc = await pdfOpen(f.blob); dv.pages = dv.doc.numPages; }
+    if (isPdf(f)) { dv.doc = await pdfOpen(fileSrc(f)); dv.pages = dv.doc.numPages; }
+    else if (f.chunked) return vMsg('그림 파일이 너무 커요(30MB 넘음). PDF로 바꿔서 넣어 주세요.');
     else { dv.img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(f.blob); }); dv.pages = 1; }
     await vGoPage(Math.max(1, Math.min(startPage || 1, dv.pages)));
   } catch (e) { if (dv) vMsg('도면을 열지 못했어요: ' + e.message); }
@@ -1947,7 +1982,7 @@ function closeViewer() {
 function vMsg(t, relink) {
   if (!dv || !$('#vstage')) return;
   $('#vstage').innerHTML = `<div class="card" style="margin:20px">${esc(t)}${relink ? '<label class="btn block" style="margin-top:12px">📄 원본 파일 다시 불러오기<input id="v-relink" type="file" accept="application/pdf,.pdf,image/*" style="display:none"></label>' : ''}</div>`;
-  const r = $('#v-relink'); if (r) r.onchange = async e => { const file = e.target.files[0]; if (!file) return; await dbPut('files', { id: dv.v.fileId, blob: file, name: file.name, type: file.type || 'application/pdf', size: file.size }); const id = dv.d.id, vid = dv.v.vid; toast('다시 연결했어요 ✔'); openViewer(id, vid); };
+  const r = $('#v-relink'); if (r) r.onchange = async e => { const file = e.target.files[0]; if (!file) return; await putFile({ id: dv.v.fileId, blob: file, name: file.name, type: file.type || 'application/pdf', size: file.size }); const id = dv.d.id, vid = dv.v.vid; toast('다시 연결했어요 ✔'); openViewer(id, vid); };
 }
 function vChrome() {
   const d = dv.d, vs = d.versions || [];
@@ -3303,7 +3338,7 @@ async function hbImport(files, target, meta = {}) {
       if (ex && ex.rev && info.rev && +info.rev < +ex.rev) { failed.push(`${file.name} (이미 더 최신 Rev.${ex.rev}가 있어요)`); continue; }
       if (ex && ex.rev === info.rev && ex.date === info.date) { failed.push(`${file.name} (같은 판이 이미 있어요)`); continue; }
       const fid = uid();
-      await dbPut('files', { id: fid, blob: file, name: file.name, type: 'application/pdf', size: file.size });
+      await putFile({ id: fid, blob: file, name: file.name, type: 'application/pdf', size: file.size });
       const doc = await pdfOpen(file); let revPage = 0, tocPage = 0; const blue = [], O = ex ? (await getPdfLib()).OPS : null;
       for (let p = 1; p <= doc.numPages; p++) {
         if (p % 5 === 1) { hbBusy = `${ex ? '개정 내용 찾는 중' : '검색 준비 중'} (${i + 1}/${files.length}) ${info.no || file.name} ${p}/${doc.numPages}쪽`; render(); }
@@ -3337,7 +3372,7 @@ async function hbImport(files, target, meta = {}) {
 async function hbReindex() {
   for (const [i, h] of cache.hbs.filter(x => !x.indexed).entries()) {
     const f = await dbGet('files', h.fileId); if (!f) continue;
-    const doc = await pdfOpen(f.blob);
+    const doc = await pdfOpen(fileSrc(f));
     for (let p = 1; p <= doc.numPages; p++) { if (p % 5 === 1) { hbBusy = `검색 준비 중 ${h.no} ${p}/${doc.numPages}쪽`; render(); } const pg = await doc.getPage(p), tc = await pg.getTextContent(); pg.cleanup(); await dbPut('hbtext', { k: h.fileId + ':' + p, fileId: h.fileId, page: p, t: tc.items.map(x => x.str).join(' ').replace(/\s+/g, ' ').trim() }); }
     pdfClose(doc); h.indexed = true; await dbPut('hbs', h);
   }
@@ -3492,7 +3527,7 @@ function bindHb(on) {
       Object.assign(r, { no: g('hbd-no'), title: g('hbd-title'), rev: g('hbd-rev'), date: g('hbd-date'), memo: $('#hbd-memo').value, fav: $('#hbd-fav').checked, updatedAt: Date.now() }); await save(); render(); toast('정보를 저장했어요 ✔'); });
     on('hbv-file', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const id = hbform.rec.id, meta = { rev: ($('#hbv-rev').value || '').trim(), date: $('#hbv-date').value }; hbform = null; await hbImport([f], cache.hbs.find(x => x.id === id), meta); const h = cache.hbs.find(x => x.id === id); if (h) { hbform = { rec: JSON.parse(JSON.stringify(h)) }; render(); } }, 'change');
     document.querySelectorAll('[data-hbvopen]').forEach(b => b.onclick = () => { const h = hbform.rec, x = h.history[+b.dataset.hbvopen]; openViewer({ id: h.id + '-old', kind: 'hb', no: h.no, name: `${h.title} (예전 판 Rev.${x.rev || '-'})`, versions: [{ vid: 'old', fileId: x.fileId, pages: x.pages }], cur: 'old' }, 'old', 1); });
-    document.querySelectorAll('[data-hbvdel]').forEach(b => b.onclick = async () => { const x = hbform.rec.history[+b.dataset.hbvdel]; if (!confirm(`Rev.${x.rev || '-'} 예전 판 파일을 지울까요? 이력 기록은 남아요.`)) return; await dbDel('files', x.fileId); delete x.fileId; await save(); render(); toast('예전 판 파일을 지웠어요'); });
+    document.querySelectorAll('[data-hbvdel]').forEach(b => b.onclick = async () => { const x = hbform.rec.history[+b.dataset.hbvdel]; if (!confirm(`Rev.${x.rev || '-'} 예전 판 파일을 지울까요? 이력 기록은 남아요.`)) return; await delFile(x.fileId); delete x.fileId; await save(); render(); toast('예전 판 파일을 지웠어요'); });
     document.querySelectorAll('[data-hbbm]').forEach(b => b.onclick = async () => { hbform.rec.bookmarks.splice(+b.dataset.hbbm, 1); await save(); render(); });
     on('hbc-add', async () => {
       const g = id => ($('#' + id).value || '').trim(), c = { rev: g('hbc-rev'), date: g('hbc-date'), clause: g('hbc-clause'), before: g('hbc-before'), after: g('hbc-after'), impact: g('hbc-impact') };
@@ -3500,13 +3535,13 @@ function bindHb(on) {
       hbform.rec.changes = (hbform.rec.changes || []).concat(c); await save(); render(); toast('정리표에 추가했어요 ✔');
     });
     document.querySelectorAll('[data-hbcx]').forEach(b => b.onclick = async () => { if (!confirm('이 정리 항목을 삭제할까요?')) return; hbform.rec.changes.splice(+b.dataset.hbcx, 1); await save(); render(); });
-    on('hbd-del', async () => { if (!confirm('이 편람과 메모·북마크를 삭제할까요?')) return; const h = hbform.rec; await dbDel('files', h.fileId); for (const x of h.history || []) if (x.fileId) await dbDel('files', x.fileId); for (const x of await dbAll('hbtext')) if (x.fileId === h.fileId) await dbDel('hbtext', x.k); for (const a of await dbAll('annots')) if (a.fileId === h.fileId) await dbDel('annots', a.k); await dbDel('hbs', h.id); hbform = null; await reload(); render(); toast('삭제했어요'); });
+    on('hbd-del', async () => { if (!confirm('이 편람과 메모·북마크를 삭제할까요?')) return; const h = hbform.rec; await delFile(h.fileId); for (const x of h.history || []) if (x.fileId) await delFile(x.fileId); for (const x of await dbAll('hbtext')) if (x.fileId === h.fileId) await dbDel('hbtext', x.k); for (const a of await dbAll('annots')) if (a.fileId === h.fileId) await dbDel('annots', a.k); await dbDel('hbs', h.id); hbform = null; await reload(); render(); toast('삭제했어요'); });
   }
 }
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '3.2.1 (2026-12-05)';
+const APP_VER = '3.3 (2026-12-05)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
