@@ -1240,7 +1240,7 @@ async function buildBackup(kind = 'all', incFiles = false) {
     data.charImgs = []; for (const m of await dbAll('meta')) if (m.k.startsWith('img-') && m.blob) data.charImgs.push({ k: m.k, data: await blobToDataURL(m.blob) });
     if (bill) data.bill = bill;
     { const t = await dbGet('meta', 'rptTpl'); data.rpt = { info: rptInfo, tpl: t && t.blob ? { name: t.name, at: t.at, data: await blobToDataURL(t.blob) } : null }; }
-    if (incFiles) { data.files = []; for (const k of await req(store('files').getAllKeys())) { if (String(k).includes('#')) continue; const f = await dbGet('files', k); if (!f || f.chunked) continue; data.files.push({ id: f.id, name: f.name, type: f.type, size: f.size, data: await blobToDataURL(f.blob) }); } }
+    if (incFiles) { data.files = []; for (const k of await req(store('files').getAllKeys())) { if (String(k).includes('#')) continue; const f = await dbGet('files', k); if (!f) continue; if (f.chunked) { data.skippedBig = (data.skippedBig || 0) + 1; continue; } data.files.push({ id: f.id, name: f.name, type: f.type, size: f.size, data: await blobToDataURL(f.blob) }); } }
   }
   if (kind !== 'work') {
     PERSONAL_KEYS.forEach(k => data[k] = cache[k]);
@@ -1258,6 +1258,7 @@ async function exportJSON(kind = 'all') {
   const data = await buildBackup(kind, !!($('#d-incf') || {}).checked);
   const label = { all: '전체', work: '업무', personal: '개인' }[kind];
   dl(`현장기록장_${label}백업_${today()}.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  if (data.skippedBig) setTimeout(() => alert(`30MB가 넘는 큰 도면·편람 ${data.skippedBig}개는 백업 파일에 넣지 않았어요.\n(백업 파일이 너무 커져서 아이패드가 멈출 수 있어요)\n원본은 드라이브에 있으니, 복원 후 같은 파일을 다시 등록하면 마킹이 그대로 연결돼요.`), 300);
   await markBackedUp(kind);
   render();
 }
@@ -1515,7 +1516,7 @@ function dataHTML() {
     <p style="margin-top:0">현재 <b>일보 ${cache.logs.length}건</b>, <b>공종 ${cache.trades.length}개</b>, <b>Lessons ${cache.journals.length}건</b>, <b>경험정리 ${cache.stars.length}건</b>이 이 기기에 있어요.<br><small class="hint">마지막 업무 백업: ${lastBackup ? new Date(lastBackup).toLocaleDateString('ko-KR') + ` (${days}일 전)` : '아직 없음'}</small><br><small class="hint" id="st-use"></small></p>
     <button class="btn block" id="d-json">💾 전체 백업 (사진 포함)</button>
     <div class="btns"><button class="btn ghost" id="d-json-w">🏗 업무만 백업</button><button class="btn ghost" id="d-json-p">📓 개인 기록만 백업</button></div>
-    <label class="chk"><input id="d-incf" type="checkbox"> 도면 원본 파일도 백업에 넣기 (파일이 커져요)</label>
+    <label class="chk"><input id="d-incf" type="checkbox"> 도면·편람 원본 파일도 백업에 넣기 (파일이 커져요 · 30MB 넘는 파일은 제외)</label>
     <small class="hint">업무 백업에는 일보·사진·공종·도면 정보·마킹이, 개인 백업에는 Lessons·경험정리표·스펙이력이 들어가요. 드라이브 자동 백업을 켜 두면 따로 안 눌러도 돼요. (업무 사진이 포함된 파일은 회사 규정을 먼저 확인)</small>
     <label class="btn ghost block" style="margin-top:12px">📥 백업 파일에서 복원<input id="d-import" type="file" accept=".json,application/json" style="display:none"></label>
   </div>
@@ -3541,7 +3542,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '3.3.1 (2026-12-05)';
+const APP_VER = '3.3.2 (2026-12-05)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
