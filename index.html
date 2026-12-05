@@ -2592,7 +2592,7 @@ function bindRptSet() {
 /* ====================== 기성 연계 (협력사 매달 · 도급 3개월 · 개산급 상계) — 반입/설치 분리 ====================== */
 let bill = null, billT = null;
 const BK = [['in', '반입'], ['set', '설치']];
-const BILL0 = () => ({ contracts: [{ id: 'c0', name: '원계약 (A2)' }, { id: 'c1', name: '추가계약 (장하)' }], qty: {}, subs: [], mains: [], updatedAt: 0 });
+const BILL0 = () => ({ contracts: [{ id: 'c0', name: '원계약' }, { id: 'c1', name: '추가계약' }], qty: {}, subs: [], mains: [], updatedAt: 0 });
 async function billLoad() { try { const m = await dbGet('meta', 'bill'); bill = m && m.v ? m.v : BILL0(); } catch (e) { bill = BILL0(); } }
 function billSaveSoon() { bill.updatedAt = Date.now(); clearTimeout(billT); billT = setTimeout(() => dbPut('meta', { k: 'bill', v: bill }).catch(() => { }), 300); }
 async function billSaveNow() { bill.updatedAt = Date.now(); clearTimeout(billT); await dbPut('meta', { k: 'bill', v: bill }); }
@@ -2749,7 +2749,7 @@ function bMainEditHTML(m) {
 function bCtrHTML() {
   const C = bill.contracts, used = c => bill.mains.some(m => m.locked && Object.keys(m.alloc || {}).some(tid => BK.some(([k]) => bN(alc(m, tid, k)[c.id]))));
   const sim = bill.subs.some(s => s.sim);
-  return `<div class="card" style="border:2px dashed var(--acc)"><b>🧪 시뮬레이션</b> <small class="hint">지금 공종과 작업일보로 상황별 예시를 만들어요: 원계약만 / 장하 증(+) / 장하 감(−) / 장하 전용 · 협력사 3개 회차(증빙 일부 빠짐)</small>
+  return `<div class="card" style="border:2px dashed var(--acc)"><b>🧪 시뮬레이션</b> <small class="hint">지금 공종과 작업일보로 상황별 예시를 만들어요: 원계약만 / 추가 증(+) / 추가 감(−) / 추가계약 전용 · 협력사 3개 회차(증빙 일부 빠짐)</small>
     <div class="btns" style="margin-top:8px">${sim ? '<button class="btn danger" id="bsim-del">🧹 시뮬레이션 지우기 (원래대로)</button>' : '<button class="btn" id="bsim-add">🧪 시뮬레이션 데이터 넣기</button>'}</div></div>
   <div class="card"><b>계약 차수</b> <small class="hint">배분 순서 = 왼쪽부터 (원계약 먼저). 변경계약이 생기면 오른쪽에 추가하세요.</small>
     <div style="margin-top:8px">${C.map((c, i) => `<span class="tag">${i + 1}. ${esc(c.name)}${c.from ? ` · 도급 ${c.from}회부터` : ''}${i > 1 && !used(c) ? ` <a href="#" data-bcdel="${c.id}">✕</a>` : ''}</span>`).join('')}</div>
@@ -3541,7 +3541,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '3.3 (2026-12-05)';
+const APP_VER = '3.3.1 (2026-12-05)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
