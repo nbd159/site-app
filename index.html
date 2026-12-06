@@ -2865,6 +2865,7 @@ async function billImportQty(f) {
   const rows = (await sheetRows(f)).filter(r => r.some(v => String(v).trim() !== '')), h = rows[0].map(x => String(x || '').trim()), C = bill.contracts;
   const norm = x => String(x).replace(/\s+/g, '').toLowerCase();
   const ci = C.map(c => { const keys = [c.name, cShort(c)].map(norm); let k = h.findIndex(x => keys.includes(norm(x))); if (k < 0) k = h.findIndex(x => x && keys.some(y => y.includes(norm(x)) || norm(x).includes(y))); return k; });
+  if (ci.every(x => x < 0) && h.some(x => /계약수량|실행공종률|반입률/.test(String(x).replace(/\s/g, '')))) throw new Error('공정률 파일이에요. 공정률 → ⚙ 공종마스터 관리 → 📥 엑셀·CSV 불러오기에서 넣어 주세요');
   if (ci.every(x => x < 0)) { if (h.length >= 3 + C.length) C.forEach((c, k) => ci[k] = 3 + k); else throw new Error('계약 열을 찾을 수 없어요 (' + C.map(c => `${c.name}`).join(', ') + ')'); }
   const fixed = new Set([0, 1, 2, ...ci.filter(x => x >= 0)]);
   const refIdx = h.map((x, k) => k).filter(k => !fixed.has(k) && h[k]);
@@ -2976,7 +2977,7 @@ function bindBill() {
   document.querySelectorAll('[data-bcdel]').forEach(a => a.onclick = async e => { e.preventDefault(); if (!confirm('이 계약 열을 지울까요?')) return; const id = a.dataset.bcdel; bill.contracts = bill.contracts.filter(c => c.id !== id); for (const q of Object.values(bill.qty)) delete q[id]; await billSaveNow(); render(); });
   on3('bc-csv', () => { const C = bill.contracts, R = (bill.ref && bill.ref.cols) || []; dl(`계약수량_${today()}.csv`, csvBlob([['상세ID', '공종명', '단위', ...C.map(c => cShort(c)), ...R], ...cache.trades.map(t => { const q = cq(t.id), rv = (bill.ref && bill.ref.vals || {})[t.id] || {}; return [t.code || '', t.name, t.unit || '', ...C.map(c => q[c.id]), ...R.map(c => rv[c] || 0)]; })])); });
   on3('bc-imp', async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return toast('파일이 선택되지 않았어요'); toast(`「${f.name}」 읽는 중…`);
     try { const r = await billImportQty(f); alert(r); render(); } catch (err) { toast('불러오기 실패: ' + err.message); }
   }, 'change');
   on3('bl-csv', () => { const C = bill.contracts, K = [['in', '반입'], ['set', '설치']];
@@ -3590,7 +3591,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '3.4.2 (2026-12-06)';
+const APP_VER = '3.4.3 (2026-12-06)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
@@ -3705,7 +3706,7 @@ function bind() {
   if (state.tab === 'prog') { on('p-goto', () => { state.tab = 'ref'; state.mtab = 'trades'; render(); }); on('p-q', e => { state.pq = e.target.value; liveUpdate(); }, 'input'); on('p-sort', e => { state.psort = e.target.value; const y = window.scrollY; render(); window.scrollTo(0, y); }, 'change'); document.querySelectorAll('.tcard[data-tid]').forEach(c => { c.onclick = () => tradeHistory(c.dataset.tid); c.onkeydown = e => { if (e.key === 'Enter') tradeHistory(c.dataset.tid); }; }); }
   if (state.tab === 'ref') {
     document.querySelectorAll('[data-mt]').forEach(b => b.onclick = () => { state.mtab = b.dataset.mt; mform = null; render(); });
-    on('t-csv', e => { if (e.target.files[0]) importTradesCSV(e.target.files[0]); e.target.value = ''; }, 'change'); on('t-tpl', tradesTemplate);
+    on('t-csv', e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return toast('파일이 선택되지 않았어요'); toast(`「${f.name}」 읽는 중…`); importTradesCSV(f); }, 'change'); on('t-tpl', tradesTemplate);
     on('m-add', newMaster); on('m-save', saveMaster); on('m-cancel', () => { mform = null; render(); });
     on('m-del', async () => { if (!confirm('삭제할까요? 되돌릴 수 없어요.')) return; await dbDel(state.mtab, mform.rec.id); await reload(); mform = null; render(); toast('삭제했어요'); });
     document.querySelectorAll('[data-medit]').forEach(el => el.onclick = () => { mform = { isNew: false, rec: Object.assign({}, cache[state.mtab].find(x => x.id === el.dataset.medit)) }; render(); window.scrollTo(0, 0); });
