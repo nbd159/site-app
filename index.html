@@ -1735,6 +1735,7 @@ async function importTradesCSV(file) {
     const heads = rows[hi].map(normH), idx = {}, find = names => heads.findIndex(h => names.map(normH).includes(h));
     for (const k in TRADE_MAP) idx[k] = find(TRADE_MAP[k]);
     const isExport = find(['실행공종률']) >= 0 || find(['반입률']) >= 0;   // 앱의 「공정률 내보내기」 파일: 누계·계획은 계산 결과라 다시 넣으면 실적이 두 번 잡힘
+    const xIn = isExport ? idx.prevIn : -1, xSet = isExport ? idx.prevSet : -1, xLast = isExport ? find(['최근실적일']) : -1;
     if (isExport) { idx.prevIn = idx.prevSet = idx.plan = -1; }
     const iWT = find(['작업구분']), iPrev = find(['전회실적']);
     const num = v => { v = String(v ?? '').trim().replace(/[,%]/g, ''); return v === '' || isNaN(Number(v)) ? '' : Number(v); };
@@ -1744,6 +1745,7 @@ async function importTradesCSV(file) {
       const rec = { name };
       for (const k of Object.keys(TRADE_MAP)) { if (k === 'name' || idx[k] < 0) continue; rec[k] = (k === 'unit' || k === 'code') ? String(r[idx[k]] || '').trim() : num(r[idx[k]]); }
       if (iPrev >= 0 && idx.prevIn < 0 && idx.prevSet < 0) { const wt = String(r[iWT] || '').trim(), pv = num(r[iPrev]); rec.prevIn = wt === '반입' ? pv : ''; rec.prevSet = wt === '설치' ? pv : ''; }
+      if (isExport) rec._x = { in: xIn >= 0 ? num(r[xIn]) : '', set: xSet >= 0 ? num(r[xSet]) : '', last: xLast >= 0 ? String(r[xLast] || '').trim() : '' };
       recs.push(rec);
     }
     if (!recs.length) throw new Error('불러올 공종이 없어요');
@@ -1752,9 +1754,18 @@ async function importTradesCSV(file) {
     if (sumAll > 0 && sumAll <= 1.5) { recs.forEach(r => { if (r.wAll !== '') r.wAll = Math.round(r.wAll * 1e6) / 1e4; }); note = '가중치가 소수(0.0014 형식)라서 %로 바꿨어요. '; }
     recs.forEach(r => { if (r.wIn !== '' && r.wSet !== '' && r.wIn != null && r.wSet != null && (+r.wIn + +r.wSet) <= 1.5) { r.wIn = Math.round(r.wIn * 1e4) / 100; r.wSet = Math.round(r.wSet * 1e4) / 100; } });
     let add = 0, upd = 0; const qch = [];
-    if (isExport) note += '공정률 내보내기 파일이라 계약수량·가중치만 반영하고, 누계·계획공종률은 그대로 뒀어요. ';
+    if (isExport) note += '공정률 내보내기 파일이에요. 계약수량·가중치를 반영하고, 누계는 고친 것만 보정해요(%·계획공종률 열은 앱이 다시 계산). ';
+    /* 내보낸 파일에서 누계를 고쳤으면: 일보는 그대로 두고 차이만 「기존 누계」에 보정. 파일보다 나중 실적이 있으면 되돌리지 않도록 건너뜀 */
+    const cur = Object.fromEntries(calcProgress().map(r => [r.t.id, r])), adj = [], skip = [];
     for (const rec of recs) {
-      const ex = cache.trades.find(t => rec.code ? t.code === rec.code : (!t.code && t.name === rec.name));
+      const ex = cache.trades.find(t => rec.code ? t.code === rec.code : (!t.code && t.name === rec.name)), x = rec._x; delete rec._x;
+      if (ex && x) {
+        const c = cur[ex.id], dIn = x.in === '' ? 0 : r6(x.in - c.cin), dSet = x.set === '' ? 0 : r6(x.set - c.cset);
+        if (Math.abs(dIn) > 1e-9 || Math.abs(dSet) > 1e-9) {
+          if (c.last && c.last > x.last) skip.push(`${ex.code || ex.name} (앱 최근실적 ${c.last} > 파일 ${x.last || '없음'})`);
+          else { if (dIn) rec.prevIn = r6(num(ex.prevIn) + dIn); if (dSet) rec.prevSet = r6(num(ex.prevSet) + dSet); adj.push(`${ex.code || ex.name}: ${dIn ? `반입 ${fmtN(c.cin)} → ${fmtN(x.in)}` : ''}${dIn && dSet ? ', ' : ''}${dSet ? `설치 ${fmtN(c.cset)} → ${fmtN(x.set)}` : ''}`); }
+        }
+      }
       if (ex && rec.qty !== '' && rec.qty != null && Math.abs(bN(ex.qty) - bN(rec.qty)) > 1e-9) qch.push(`${ex.code || ex.name}: ${fmtN(ex.qty)} → ${fmtN(rec.qty)}`);
       const out = ex ? Object.assign({}, ex, rec) : Object.assign({ id: uid(), createdAt: Date.now() + add }, rec);
       out.updatedAt = Date.now(); await dbPut('trades', out); ex ? upd++ : add++;
@@ -1764,6 +1775,8 @@ async function importTradesCSV(file) {
     const over = calcProgress().filter(r => bN(r.t.qty) > 0 && (r.cin > bN(r.t.qty) + 1e-9 || r.cset > bN(r.t.qty) + 1e-9)).map(r => `${r.t.code || r.t.name}: 계약 ${fmtN(r.t.qty)} / 반입 ${fmtN(r.cin)} · 설치 ${fmtN(r.cset)}`);
     alert(`공종 불러오기 완료\n\n새로 추가 ${add}개, 수정 ${upd}개\n${note}\n전체 가중치 합계: ${tot.toFixed(2)}%${Math.abs(tot - 100) > 1 ? ' (100%가 아니어도 비율로 환산해 계산해요)' : ''}`
       + (qch.length ? `\n\n계약수량이 바뀐 공종 ${qch.length}개:\n${qch.slice(0, 12).join('\n')}${qch.length > 12 ? '\n…' : ''}` : '\n\n계약수량 변경 없음')
+      + (adj.length ? `\n\n누계를 고친 공종 ${adj.length}개 (일보는 그대로, 차이만 기존 누계에 보정):\n${adj.slice(0, 12).join('\n')}` : '')
+      + (skip.length ? `\n\n⚠ 파일을 내보낸 뒤 새 실적이 있어 누계 수정을 건너뛴 공종 ${skip.length}개 — 새로 내보내서 다시 고쳐 주세요:\n${skip.slice(0, 8).join('\n')}` : '')
       + (over.length ? `\n\n⚠ 누계가 계약수량보다 많은 공종 ${over.length}개:\n${over.slice(0, 8).join('\n')}` : '')
       + '\n\n(기성 관리의 계약 수량은 바뀌지 않아요)');
   } catch (e) { alert('공종 불러오기 실패\n\n' + e.message + '\n\n파일 형식: 엑셀(.xlsx) 또는 CSV\n필수 열: 공종명(또는 세부공종명)\n권장 열: 상세ID, 단위, 계약수량, 전체가중치, 반입가중치, 설치가중치'); }
@@ -3577,7 +3590,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '3.4.1 (2026-12-06)';
+const APP_VER = '3.4.2 (2026-12-06)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
