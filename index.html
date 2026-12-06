@@ -55,7 +55,7 @@ nav button.on{color:var(--pri);font-weight:700}
 .btab th,.btab td{border-bottom:1px solid var(--line);padding:7px 5px;text-align:right;vertical-align:middle;white-space:nowrap}.btab th{font-size:12px;color:var(--sub);font-weight:700;background:var(--bg);position:sticky;top:0}
 .btab .l{text-align:left;white-space:nowrap}.btab .tn{white-space:normal;min-width:150px;max-width:220px;word-break:keep-all;overflow-wrap:anywhere}.btab th{white-space:nowrap}.cin{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.cin input[data-bmmemo]{width:180px;min-height:34px;margin:0;font-size:13px}.btab tr.err td{background:color-mix(in srgb,var(--bad) 7%,transparent)}.btab input.bin{width:84px;min-height:38px;padding:4px 6px;text-align:right;margin:0}
 .bad{color:var(--bad);font-weight:700}
-.btab tr.tfirst td{border-top:2px solid var(--line)}.btab th.grp{text-align:center;border-left:2px solid var(--line);color:var(--tx)}.btab .ksep{border-left:2px solid var(--line)}.btab tr.evrow td{background:var(--bg);padding:6px 8px}
+.btab tr.tfirst td{border-top:2px solid var(--line)}.btab .ref{background:color-mix(in srgb,var(--sub) 8%,transparent);color:var(--sub)}.btab th.grp{text-align:center;border-left:2px solid var(--line);color:var(--tx)}.btab .ksep{border-left:2px solid var(--line)}.btab tr.evrow td{background:var(--bg);padding:6px 8px}
 .evg{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:2px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.evg small{color:var(--sub)}
 .evbox{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13px}.evbox input[type=date]{width:150px;min-height:34px;margin:0;padding:2px 6px;font-size:13px}.evbox input[type=text]{flex:1;min-width:160px;min-height:34px;margin:0;font-size:13px}.evbox .chk{font-size:13px}
 .lcard .lc-h{display:flex;gap:10px;align-items:flex-start}.lcard .lc-main{flex:1;min-width:0}
@@ -2755,11 +2755,11 @@ function bCtrHTML() {
   <div class="card"><b>계약 차수</b> <small class="hint">배분 순서 = 왼쪽부터 (원계약 먼저). 변경계약이 생기면 오른쪽에 추가하세요.</small>
     <div style="margin-top:8px">${C.map((c, i) => `<span class="tag">${i + 1}. ${esc(c.name)}${c.from ? ` · 도급 ${c.from}회부터` : ''}${i > 1 && !used(c) ? ` <a href="#" data-bcdel="${c.id}">✕</a>` : ''}</span>`).join('')}</div>
     <div class="row" style="margin-top:8px"><input id="bc-name" type="text" placeholder="새 계약 이름 (예: 1차 변경계약)"><button class="btn ghost sm" id="bc-add" style="flex:none">＋ 계약 추가</button></div>
-    <div class="btns"><button class="btn ghost sm" id="bc-csv">📤 CSV 내보내기</button><label class="btn ghost sm">📥 CSV 불러오기<input id="bc-imp" type="file" accept=".csv,text/csv" style="display:none"></label></div>
-    <small class="hint">CSV 열: 상세ID, 공종명, 단위, ${C.map(c => esc(c.name)).join(', ')} · 감 물량은 −로. 각 계약 합계가 공정률 계약수량과 같아야 해요. 반입·설치 모두 이 수량 기준이에요.</small></div>
-  <div class="card"><div class="bwrap"><table class="btab"><thead><tr><th class="l tn">공종</th><th>공정률 계약수량</th>${C.map(c => `<th>${esc(c.name)}</th>`).join('')}<th>합계 확인</th></tr></thead><tbody>
-    ${cache.trades.map(t => { const q = cq(t.id), s = cqSum(t.id), ok = Math.abs(s - bN(t.qty)) < 1e-6;
-      return `<tr data-tid="${t.id}"><td class="l tn">${esc(t.name)}<br><small class="hint">${esc(t.code || '')} · ${esc(t.unit || '')}</small></td><td>${bF(t.qty)}</td>${C.map(c => `<td><input class="bin" data-bcq="${t.id}:${c.id}" type="number" inputmode="decimal" value="${q[c.id]}"></td>`).join('')}<td class="bck">${ok ? '✔' : `<span class="bad">🔴 ${fmtN(s)}</span>`}</td></tr>`; }).join('')}
+    <div class="btns"><button class="btn ghost sm" id="bc-csv">📤 CSV 내보내기</button><label class="btn ghost sm">📥 엑셀·CSV 불러오기<input id="bc-imp" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></label></div>
+    <small class="hint">엑셀·CSV 열: 상세ID, 공종명, 단위, ${C.map(c => esc(cShort(c))).join(', ')} (+ 참고 열은 보기만) · 감 물량은 −로. 각 계약 합계가 공정률 계약수량과 같아야 해요. 반입·설치 모두 이 수량 기준이에요.</small></div>
+  <div class="card"><div class="bwrap"><table class="btab"><thead><tr><th class="l tn">공종</th><th>공정률 계약수량</th>${C.map(c => `<th>${esc(c.name)}</th>`).join('')}<th>합계 확인</th>${(bill.ref && bill.ref.cols || []).map(c => `<th class="ref">${esc(c)} <small>참고</small></th>`).join('')}</tr></thead><tbody>
+    ${cache.trades.map(t => { const q = cq(t.id), s = cqSum(t.id), ok = Math.abs(s - bN(t.qty)) < 1e-6, rv = (bill.ref && bill.ref.vals || {})[t.id] || {};
+      return `<tr data-tid="${t.id}"><td class="l tn">${esc(t.name)}<br><small class="hint">${esc(t.code || '')} · ${esc(t.unit || '')}</small></td><td>${bF(t.qty)}</td>${C.map(c => `<td><input class="bin" data-bcq="${t.id}:${c.id}" type="number" inputmode="decimal" value="${q[c.id]}"></td>`).join('')}<td class="bck">${ok ? '✔' : `<span class="bad">🔴 ${fmtN(s)}</span>`}</td>${(bill.ref && bill.ref.cols || []).map(c => `<td class="ref">${rv[c] ? `<b>${bF(rv[c])}</b>` : '<span class="hint">0</span>'}</td>`).join('')}</tr>`; }).join('')}
   </tbody></table></div></div>`;
 }
 /* 대조표 · 이력 · 상계 장부 */
@@ -2830,6 +2830,39 @@ async function billSimDel() {
   bill.subs = bill.subs.filter(s => !s.sim);
   if (bill.simBackup) { bill.qty = bill.simBackup.qty || {}; delete bill.simBackup; }
   await billSaveNow(); render(); toast('시뮬레이션을 지웠어요');
+}
+/* 계약 수량 불러오기: 엑셀(.xlsx) 또는 CSV. 계약 열은 이름·짧은 이름(A2, 장하)으로 찾고, 나머지 숫자 열(예: 도급-하도급)은 참고용으로 보관 */
+async function sheetRows(f) {
+  if (/\.xlsx$/i.test(f.name) || /spreadsheetml/.test(f.type)) {
+    const W = await xOpen(await f.arrayBuffer()), sh = W.sheets[0], out = [];
+    for (const row of xRows(sh)) { const r = +row.getAttribute('r'), arr = []; for (const c of kids(row, 'c')) arr[cref(c.getAttribute('r'))[0] - 1] = cText(W, c); out[r - 1] = Array.from(arr, v => v == null ? '' : v); }
+    return Array.from(out, v => v || []);
+  }
+  return parseCSV(await f.text());
+}
+async function billImportQty(f) {
+  const rows = (await sheetRows(f)).filter(r => r.some(v => String(v).trim() !== '')), h = rows[0].map(x => String(x || '').trim()), C = bill.contracts;
+  const norm = x => String(x).replace(/\s+/g, '').toLowerCase();
+  const ci = C.map(c => { const keys = [c.name, cShort(c)].map(norm); let k = h.findIndex(x => keys.includes(norm(x))); if (k < 0) k = h.findIndex(x => x && keys.some(y => y.includes(norm(x)) || norm(x).includes(y))); return k; });
+  if (ci.every(x => x < 0)) { if (h.length >= 3 + C.length) C.forEach((c, k) => ci[k] = 3 + k); else throw new Error('계약 열을 찾을 수 없어요 (' + C.map(c => `${c.name}`).join(', ') + ')'); }
+  const fixed = new Set([0, 1, 2, ...ci.filter(x => x >= 0)]);
+  const refIdx = h.map((x, k) => k).filter(k => !fixed.has(k) && h[k]);
+  let n = 0, miss = [], bad = [];
+  bill.ref = { cols: refIdx.map(k => h[k]), vals: {} };
+  for (const r of rows.slice(1)) {
+    const code = String(r[0] || '').trim(), name = String(r[1] || '').trim(); if (!code && !name) continue;
+    const t = cache.trades.find(x => code && x.code === code) || cache.trades.find(x => x.name === name); if (!t) { miss.push(code || name); continue; }
+    const q = bill.qty[t.id] = Object.assign({}, bill.qty[t.id] || {}); C.forEach((c, k) => { if (ci[k] >= 0) q[c.id] = r6(num(r[ci[k]])); });
+    if (refIdx.length) bill.ref.vals[t.id] = Object.fromEntries(refIdx.map(k => [h[k], r6(num(r[k]))]));
+    n++; if (Math.abs(cqSum(t.id) - bN(t.qty)) > 1e-6) bad.push(`${t.code || ''} ${t.name}: 합계 ${fmtN(cqSum(t.id))} ≠ 공정률 ${fmtN(t.qty)}`);
+  }
+  const hadSim = !!bill.simBackup; delete bill.simBackup;
+  await billSaveNow();
+  return [`계약 수량 ${n}개 공종을 불러왔어요.`, `계약 열: ${C.map((c, k) => `${c.name} ← 「${ci[k] >= 0 ? h[ci[k]] : '(없음)'}」`).join(', ')}`,
+    refIdx.length ? `참고용으로 보관한 열: ${refIdx.map(k => h[k]).join(', ')}` : '',
+    miss.length ? `\n앱에 없는 공종 ${miss.length}개 (건너뜀):\n${miss.slice(0, 8).join('\n')}${miss.length > 8 ? '\n…' : ''}` : '',
+    bad.length ? `\n🔴 계약 합계가 공정률 계약수량과 다른 공종 ${bad.length}개:\n${bad.slice(0, 8).join('\n')}${bad.length > 8 ? '\n…' : ''}` : '\n✔ 모든 공종의 계약 합계가 공정률 계약수량과 같아요.',
+    hadSim ? '\n(시뮬레이션의 「지우기」는 이제 회차만 지우고, 불러온 계약 수량은 그대로 둬요)' : ''].filter(Boolean).join('\n');
 }
 /* ---------- 동작 ---------- */
 function bindBill() {
@@ -2920,16 +2953,10 @@ function bindBill() {
   });
   on3('bc-add', async () => { const n = ($('#bc-name').value || '').trim(); if (!n) return toast('계약 이름을 넣어 주세요'); const id = 'c' + (Math.max(...bill.contracts.map(c => +c.id.slice(1))) + 1); bill.contracts.push({ id, name: n, from: (Math.max(0, ...bill.mains.map(m => m.no)) || 0) + 1 }); await billSaveNow(); toast('계약을 추가했어요. 공종별 수량을 넣어 주세요'); render(); });
   document.querySelectorAll('[data-bcdel]').forEach(a => a.onclick = async e => { e.preventDefault(); if (!confirm('이 계약 열을 지울까요?')) return; const id = a.dataset.bcdel; bill.contracts = bill.contracts.filter(c => c.id !== id); for (const q of Object.values(bill.qty)) delete q[id]; await billSaveNow(); render(); });
-  on3('bc-csv', () => { const C = bill.contracts; dl(`계약수량_${today()}.csv`, csvBlob([['상세ID', '공종명', '단위', ...C.map(c => c.name)], ...cache.trades.map(t => { const q = cq(t.id); return [t.code || '', t.name, t.unit || '', ...C.map(c => q[c.id])]; })])); });
+  on3('bc-csv', () => { const C = bill.contracts, R = (bill.ref && bill.ref.cols) || []; dl(`계약수량_${today()}.csv`, csvBlob([['상세ID', '공종명', '단위', ...C.map(c => cShort(c)), ...R], ...cache.trades.map(t => { const q = cq(t.id), rv = (bill.ref && bill.ref.vals || {})[t.id] || {}; return [t.code || '', t.name, t.unit || '', ...C.map(c => q[c.id]), ...R.map(c => rv[c] || 0)]; })])); });
   on3('bc-imp', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try {
-      const rows = parseCSV(await f.text()), h = rows[0].map(x => String(x).trim()), C = bill.contracts;
-      const ci = C.map(c => h.indexOf(c.name)); if (ci.every(x => x < 0)) throw new Error('계약 이름 열을 찾을 수 없어요 (' + C.map(c => c.name).join(', ') + ')');
-      let n = 0, miss = 0;
-      for (const r of rows.slice(1)) { const code = String(r[0] || '').trim(), name = String(r[1] || '').trim(); if (!code && !name) continue; const t = cache.trades.find(x => code && x.code === code) || cache.trades.find(x => x.name === name); if (!t) { miss++; continue; } bill.qty[t.id] = bill.qty[t.id] || {}; C.forEach((c, k) => { if (ci[k] >= 0) bill.qty[t.id][c.id] = r[ci[k]]; }); n++; }
-      await billSaveNow(); toast(`계약 수량 ${n}개 공종 불러옴${miss ? ` · 못 찾은 공종 ${miss}개` : ''}`); render();
-    } catch (err) { toast('불러오기 실패: ' + err.message); }
+    try { const r = await billImportQty(f); alert(r); render(); } catch (err) { toast('불러오기 실패: ' + err.message); }
   }, 'change');
   on3('bl-csv', () => { const C = bill.contracts, K = [['in', '반입'], ['set', '설치']];
     dl(`기성대조표_${today()}.csv`, csvBlob([['상세ID', '공종명', '단위', ...C.map(c => c.name + ' 계약'), ...K.flatMap(([, kl]) => [kl + ' 시공 누계', kl + ' 협력사 신청 누계', kl + ' 미신청', ...C.map(c => `${kl} ${c.name} 도급 누계`), kl + ' 도급 대기', kl + ' 상계 대기'])],
@@ -3542,7 +3569,7 @@ function bindHb(on) {
 
 
 /* ---------- 앱 점검 (5단계) ---------- */
-const APP_VER = '3.3.2 (2026-12-05)';
+const APP_VER = '3.4 (2026-12-06)';
 async function selfCheck() {
   const out = [], add = (ok, name, msg) => out.push({ ok, name, msg });
   const box = $('#sc-out'); if (box) box.innerHTML = '<small class="hint">점검 중…</small>';
